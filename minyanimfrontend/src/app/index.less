@@ -1,0 +1,404 @@
+/**
+ *  Do not remove the comments below. It's the markers used by wiredep to inject
+ *  less dependencies when defined in the bower.json of your dependencies
+ */
+// bower:less
+// endbower
+
+/**
+ *  If you want to override some bootstrap variables, you have to change values here.
+ *  The list of variables are listed here bower_components/bootstrap/less/variables.less
+ */
+@navbar-inverse-link-color: #5AADBB;
+@oscuro: #215c5f;
+@claro: #3f7073;
+@negro: #000;
+@white: #fff;
+@gris: #efefef;
+@transparent : rgba(255,255,255,0.3);
+@grisoscuro: #e7e7e7;
+@blanco: #fff;
+@icon-font-path: '../../bootstrap/fonts/';
+
+@smartphones: ~"only screen and (max-width: 479px)";
+@tablets: ~"only screen and (min-width: 768px) and (max-width: 959px)";
+
+.reminder{
+    display: none;
+}
+@media @smartphones{
+    .reminder{
+        display: block;
+    }
+}
+
+.menu{
+    position: fixed;
+    top: 12px;
+    margin-left: 20px;
+    .bar1, .bar2, .bar3 {
+      width: 35px;
+      height: 5px;
+      background-color: #333;
+      margin: 6px 0;
+      transition: 0.4s;
+    }
+    .changebar1 {
+        width: 35px;
+        height: 5px;
+        background-color: #333;
+        margin: 6px 0;
+        transition: 0.4s;
+        -webkit-transform: rotate(-45deg) translate(-9px, 6px);
+        transform: rotate(-45deg) translate(-9px, 6px);
+    }
+
+    .changebar2 {
+        opacity: 0;width: 35px;
+        height: 5px;
+        background-color: #333;
+        margin: 6px 0;
+        transition: 0.4s;
+    }
+
+    .changebar3 {
+        width: 35px;
+        height: 5px;
+        background-color: #333;
+        margin: 6px 0;
+        transition: 0.4s;
+        -webkit-transform: rotate(45deg) translate(-8px, -8px);
+        transform: rotate(45deg) translate(-8px, -8px);
+    }
+}
+
+footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 1rem;
+  background-color: @gris;
+  text-align: center;
+}
+.browsehappy {
+  margin: 0.2em 0;
+  background: #ccc;
+  color: #000;
+  padding: 0.2em 0;
+}
+
+a {
+    color: @negro;
+    text-decoration: none;
+}
+
+.logo {
+    width: 50%;
+}
+
+/*****TABLES****/
+.table-responsive{
+    height: 500px;
+}
+
+/*FORMULARIOS*/
+.form-group {
+    margin-bottom: 15px;
+    span{
+        position: inherit;
+        color: @oscuro;
+    }
+}
+.form-group.required>label:after{
+    content:"*";
+    color:red;
+    margin-left: 3px;
+}
+
+.switch {
+    position: relative;
+    display: inline-block;
+    width: 90px;
+    height: 30px;
+  }
+  
+  .switch input {display:none;}
+  
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #ca2222;
+    -webkit-transition: .4s;
+    transition: .4s;
+     border-radius: 30px;
+  }
+  
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 20px;
+    width: 20px;
+    left: 4px;
+    bottom: 5px;
+    background-color: white;
+    -webkit-transition: .4s;
+    transition: .4s;
+    border-radius: 50%;
+  }
+  
+  input:checked + .slider {
+    background-color: #2ab934;
+  }
+  
+  input:focus + .slider {
+    box-shadow: 0 0 1px #2196F3;
+  }
+  
+  input:checked + .slider:before {
+    -webkit-transform: translateX(26px);
+    -ms-transform: translateX(26px);
+    transform: translateX(62px);
+  }
+  
+  /*------ ADDED CSS ---------*/
+  .slider:after
+  {
+   content:'OFF';
+   color: white;
+   display: block;
+   position: absolute;
+   transform: translate(-50%,-50%);
+   top: 50%;
+   left: 50%;
+   font-size: 10px;
+   font-family: Verdana, sans-serif;
+  }
+  
+  input:checked + .slider:after
+  {  
+    content:'ON';
+  }
+  
+  /*--------- END --------*/
+
+input[type="file"]:focus, input[type="radio"]:focus, input[type="checkbox"]:focus{
+    border-color: @oscuro;
+    outline: 0;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px @oscuro;
+}
+.input-group{
+    margin-bottom: 15px;
+}
+.form-control:focus {
+    border-color: @oscuro;
+    outline: 0;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px @oscuro;
+}
+.jumbotron{
+    background-color: @blanco !important;
+    padding-top: 120px !important;
+}
+.form-group{
+    .ng-invalid.ng-dirty {
+        border-color: #FA787E !important;
+        outline: 0;
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px #FA787E;
+    }
+    .ng-valid.ng-dirty {
+        border-color: #33CC00 !important;
+        outline: 0;
+        box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px #33CC00;
+    }
+}
+.form-group.required .control-label:after {
+    color: #d00;
+    content: "*";
+    position: absolute;
+    margin-left: 5px;
+}
+.ta-root.focussed > .ta-scroll-window.form-control, .ta-scroll-window > .ta-bind:focus{
+    border-color: @oscuro !important;
+    outline: 0;
+    -webkit-box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px @oscuro !important;
+    -moz-box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px @oscuro !important;
+    box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.075), 0 0 8px @oscuro !important;
+}
+.list-group-item:focus{
+    border-color: @oscuro;
+    outline: 0;
+    box-shadow: inset 0 1px 1px rgba(0,0,0,.075), 0 0 8px @oscuro;
+}
+.intl-tel-input{
+    width: 100% !important;
+}
+/*FORMULARIOS*/
+
+/*BOTONES*/
+.badge{
+    float: right;
+    background-color: @oscuro;
+}
+.btn-oscuro {
+    color: @white;
+    background-color: @oscuro;
+    border-color: @oscuro;
+    .active, .focus, &:active, &:focus, &:hover{
+        color: @white;
+        background-color: @claro;
+        border-color: @claro;
+    }
+}
+.btn-claro {
+    color: @oscuro;
+    background-color: @white;
+    border-color: @oscuro;
+    .active, .focus, &:active, &:focus, &:hover{
+        color: @white;
+        background-color: @oscuro;
+        border-color: @oscuro;
+    }
+}
+
+.btn-kofi{
+    color: @white;
+    background-color: #434B57;
+    border-color: #434B57;
+    .active, .focus, &:active, &:focus, &:hover{
+        color: @white;
+        background-color: #FBAA19;
+        border-color: #FBAA19;
+    }
+}
+.margintop{
+    margin-top: 65px;
+    margin-bottom: 25px;
+}
+
+.marginbottom{
+    margin-bottom: 30px;
+}
+
+.marginbottom70{
+    margin-bottom: 70px;
+}
+/*BOTONES*/
+
+.open{
+    .dropdown-toggle .btn-purple {
+        color: @white;
+        background-color: @oscuro;
+        border-color: @oscuro;
+    }
+}
+
+.panel-oscuro{
+    border-color: @oscuro;
+    >.panel-heading{
+        color: @white;
+        background-color: @oscuro;
+        border-color: @oscuro;
+    }
+}
+
+.panel-claro{
+    border-color: @claro;
+    >.panel-heading{
+        color: @white;
+        background-color: @claro;
+        border-color: @claro;
+    }
+}
+
+.mbottom50{
+    margin-bottom: 50px;
+}
+
+/*******TABLE*******/
+
+.table {
+    width: 100%;
+    max-width: 100%;
+    margin-bottom: 0px;
+}
+
+.ng-table th.sortable.sort-desc, .ng-table th.sortable.sort-asc {
+    background-color: @white;
+    color: @negro;
+    text-shadow: 0 1px 1px rgba(255, 255, 255, 0.75);
+    &:active, &:focus, &:hover{
+        outline-color: @oscuro;
+    }
+}
+
+.pagination > li > a, .pagination > li > span {
+    position: relative;
+    float: left;
+    padding: 6px 12px;
+    line-height: 1.42857143;
+    text-decoration: none;
+    color: @oscuro;
+    background-color: @white;
+    border: 1px solid #ddd;
+    margin-left: -1px;
+}
+
+.pagination > .active > a, .pagination > .active > span, .pagination > .active > a:hover, .pagination > .active > span:hover, .pagination > .active > a:focus, .pagination > .active > span:focus {
+    z-index: 3;
+    color: @white;
+    background-color: @oscuro;
+    border-color: @oscuro;
+    cursor: default;
+}
+
+.pagination > li > a:hover, .pagination > li > span:hover, .pagination > li > a:focus, .pagination > li > span:focus {
+    z-index: 2;
+    color: @oscuro;
+    background-color: #eeeeee;
+    border-color: #ddd;
+}
+
+.ng-table th.sortable .sort-indicator:after, .ng-table th.sortable .sort-indicator:before {
+    content: "";
+    border-width: 0 4px 4px;
+    border-style: solid;
+    border-color: @oscuro transparent;
+    visibility: visible;
+    right: 5px;
+    top: 50%;
+    position: absolute;
+    opacity: .3;
+    margin-top: -4px;
+}
+
+.ng-table th.sortable.sort-desc .sort-indicator:after {
+    border-bottom: none;
+    border-left: 4px solid transparent;
+    border-right: 4px solid transparent;
+    border-top: 4px solid @oscuro;
+    visibility: visible;
+    -webkit-box-shadow: none;
+    -moz-box-shadow: none;
+    box-shadow: none;
+    filter: alpha(opacity=60);
+    -khtml-opacity: 0.6;
+    -moz-opacity: 0.6;
+    opacity: 0.6;
+}
+
+/*******TABLE*******/
+
+/******RANKING STARTS*****/
+.angular-input-stars > li {
+    font-size: 25px;
+}
+/**
+ *  Do not remove the comments below. It's the markers used by gulp-inject to inject
+ *  all your less files automatically
+ */
+// injector
+// endinjector

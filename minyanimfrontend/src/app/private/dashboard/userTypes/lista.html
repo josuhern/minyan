@@ -1,0 +1,30 @@
+<div id="main" ng-controller="UserTypesController as userTypeCtrl" ng-init="userTypeCtrl.queryUserTypes()">
+		<div class="row">
+			<div class="col-md-12">
+                <div class="page-header">
+                    <center><h2><i class="fa fa-cubes"></i> User types</h2></center>
+                </div>
+            </div>
+            <div class="col-md-2">
+             <button type="button" ng-if="sidebar.permisos.delete && sidebar.downloadEnable" class="btn btn-default" ng-csv="userTypeCtrl.user_types" filename="TiposDeUsuario.csv" charset="utf-8"><span class="glyphicon glyphicon-download-alt">&nbsp;</span>Download CSV</button>
+           </div>
+            <div class="col-md-2 col-md-offset-8">
+                <a ng-if="sidebar.permisos.write" ui-sref="dashboard.tipoUsuarioAlta" class="btn btn-oscuro btn-block">New User Type</a>
+            </div>
+            <div class="col-md-12">
+                <div ng-repeat="alert in alerts" type="alert.type" class="alert alert-{{alert.type}}"><strong>{{ alert.msg }}</strong></div>
+                <div class="table-responsive">
+                  <table class="table" ng-table="userTypeCtrl.tableParams" show-filter="true">
+                      <tbody>
+                          <tr ng-repeat="x in $data">
+                              <td data-title="'Name'" filter="{name: 'text'}" data-sortable="'name'">{{x.name}}</td>
+                              <td ng-if="sidebar.permisos.delete && sidebar.deleteEnable"><button class="btn btn-danger btn-block" ng-click="userTypeCtrl.deleteUserType(x)">Delete</button></td>
+                              <td ng-if="sidebar.permisos.edit"><a class="btn btn-warning btn-block" ui-sref="dashboard.tipoUsuarioEditar({id: x.id})">Edit</a></td>
+                              <td ng-if="sidebar.permisos.read"><a class="btn btn-success btn-block" ui-sref="dashboard.tipoUsuarioVista({id: x.id})">More</a></td>
+                          </tr>
+                      </tbody>
+                  </table>
+                </div>
+            </div>
+	    </div>
+    </div>
