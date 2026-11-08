@@ -35,11 +35,35 @@ function browserSyncInit(baseDir, browser) {
    */
   // server.middleware = proxyMiddleware('/users', {target: 'http://jsonplaceholder.typicode.com', changeOrigin: true});
 
-  browserSync.instance = browserSync.init({
+  var options = {
     startPath: '/',
     server: server,
     browser: browser
-  });
+  };
+
+  var apiProxyTarget = process.env.API_PROXY_TARGET;
+  if (apiProxyTarget) {
+    server.middleware = [
+      proxyMiddleware('/api', {
+        target: apiProxyTarget,
+        changeOrigin: true,
+        pathRewrite: { '^/api': '' }
+      })
+    ];
+
+    options.open = false;
+    options.notify = false;
+    options.snippetOptions = {
+      rule: {
+        match: /<body[^>]*>/i,
+        fn: function (snippet, match) {
+          return match + '<script>window.MINYAN_API_URL = "/api";</script>' + snippet;
+        }
+      }
+    };
+  }
+
+  browserSync.instance = browserSync.init(options);
 }
 
 browserSync.use(browserSyncSpa({

@@ -1,0 +1,8 @@
+.git
+.bundle
+log/*
+tmp/*
+storage/*
+.DS_Store
+**/.DS_Store
+config/master.key

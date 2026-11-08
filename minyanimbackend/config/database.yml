@@ -9,21 +9,25 @@ default: &default
   pool: 5
   timeout: 5000
 
+# development/test read DB_* env vars (set by the repo-level compose.yaml).
+# With none set, they fall back to the original local settings (socket, user josue).
 development:
   <<: *default
-  database: minyanim
+  database: <%= ENV.fetch("DB_NAME", "minyanim") %>
   encoding: unicode
-  username: josue
-  password:
+  host: <%= ENV["DB_HOST"] %>
+  username: <%= ENV.fetch("DB_USERNAME", "josue") %>
+  password: <%= ENV["DB_PASSWORD"] %>
 
 # Warning: The database defined as "test" will be erased and
 # re-generated from your development database when you run "rake".
 # Do not set this db to the same as development or production.
 test:
   <<: *default
-  database: minyanim
-  username: josue
-  password:
+  database: <%= ENV.fetch("DB_TEST_NAME", "minyanim") %>
+  host: <%= ENV["DB_HOST"] %>
+  username: <%= ENV.fetch("DB_USERNAME", "josue") %>
+  password: <%= ENV["DB_PASSWORD"] %>
 
 production:
   <<: *default

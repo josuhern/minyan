@@ -1,0 +1,27 @@
+# Development image for the AngularJS frontend (Gulp 3 + Bower).
+# Used by the repo-level compose.yaml; not intended for production.
+#
+# Gulp 3.9 does not run on Node >= 12, so this is pinned to Node 10.
+FROM node:10-buster
+
+WORKDIR /app
+
+# Bower is a global CLI; it needs git (already present in the full node image).
+RUN npm install -g bower@1.8.14 --no-audit --no-fund
+
+# npm deps. --ignore-scripts skips the phantomjs postinstall, which tries to download
+# a binary that no longer exists for this platform. PhantomJS is only used by the
+# Karma unit tests, not by `gulp serve`.
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit
+
+# Bower deps
+COPY bower.json .bowerrc ./
+RUN bower install --allow-root --config.interactive=false
+
+COPY . .
+
+ENV API_PROXY_TARGET=http://backend:3000
+EXPOSE 3000 3001
+
+CMD ["node_modules/.bin/gulp", "serve"]
