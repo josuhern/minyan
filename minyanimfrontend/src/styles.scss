@@ -1,0 +1,745 @@
+// Global styles. Bootstrap 5, Font Awesome, intl-tel-input and angular-calendar styles are
+// loaded first (angular.json). The rules below keep the app's original look.
+
+$oscuro: #215c5f;
+$claro: #3f7073;
+$negro: #000;
+$white: #fff;
+$gris: #efefef;
+$transparent: rgba(255, 255, 255, 0.3);
+
+$smartphones: 'only screen and (max-width: 479px)';
+
+// ---------------------------------------------------------------------------
+// Typography and components the app was designed with (Bootstrap 3 metrics)
+// ---------------------------------------------------------------------------
+:root {
+  --bs-body-font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --bs-body-font-size: 14px;
+  --bs-body-line-height: 1.42857143;
+  --bs-body-color: #333;
+}
+
+body {
+  background-color: $white;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 500;
+  line-height: 1.1;
+}
+h1,
+h2,
+h3 {
+  margin-top: 20px;
+  margin-bottom: 10px;
+}
+h4,
+h5,
+h6 {
+  margin-top: 10px;
+  margin-bottom: 10px;
+}
+h1 {
+  font-size: 36px;
+}
+h2 {
+  font-size: 30px;
+}
+h3 {
+  font-size: 24px;
+}
+h4 {
+  font-size: 18px;
+}
+h5 {
+  font-size: 14px;
+}
+h6 {
+  font-size: 12px;
+}
+h1 small,
+h2 small,
+h3 small {
+  font-size: 65%;
+  font-weight: 400;
+  line-height: 1;
+  color: #777;
+}
+label {
+  display: inline-block;
+  max-width: 100%;
+  margin-bottom: 5px;
+  font-weight: 700;
+}
+
+.page-header {
+  padding-bottom: 9px;
+  margin: 40px 0 20px;
+  border-bottom: 1px solid #eee;
+}
+
+.well {
+  min-height: 20px;
+  padding: 19px;
+  margin-bottom: 20px;
+  background-color: #f5f5f5;
+  border: 1px solid #e3e3e3;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+.thumbnail {
+  display: block;
+  padding: 4px;
+  margin-bottom: 20px;
+  line-height: 1.42857143;
+  background-color: $white;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  .caption {
+    padding: 9px;
+    color: #333;
+  }
+}
+
+.jumbotron {
+  padding: 30px 15px;
+  margin-bottom: 30px;
+  h1 {
+    font-size: 63px;
+  }
+}
+
+.btn {
+  --bs-btn-font-size: 14px;
+  --bs-btn-padding-y: 6px;
+  --bs-btn-padding-x: 12px;
+}
+.btn-lg {
+  --bs-btn-font-size: 18px;
+  --bs-btn-padding-y: 10px;
+  --bs-btn-padding-x: 16px;
+}
+.form-control,
+.form-select,
+.input-group-text {
+  font-size: 14px;
+}
+
+// Status button colors with white text, as the app had them.
+@mixin solid-button($bg, $border, $hover-bg, $hover-border) {
+  --bs-btn-color: #{$white};
+  --bs-btn-bg: #{$bg};
+  --bs-btn-border-color: #{$border};
+  --bs-btn-hover-color: #{$white};
+  --bs-btn-hover-bg: #{$hover-bg};
+  --bs-btn-hover-border-color: #{$hover-border};
+  --bs-btn-active-color: #{$white};
+  --bs-btn-active-bg: #{$hover-bg};
+  --bs-btn-active-border-color: #{$hover-border};
+  --bs-btn-disabled-color: #{$white};
+  --bs-btn-disabled-bg: #{$bg};
+  --bs-btn-disabled-border-color: #{$border};
+}
+.btn-success {
+  @include solid-button(#5cb85c, #4cae4c, #449d44, #398439);
+}
+.btn-warning {
+  @include solid-button(#f0ad4e, #eea236, #ec971f, #d58512);
+}
+.btn-danger {
+  @include solid-button(#d9534f, #d43f3a, #c9302c, #ac2925);
+}
+.btn-info {
+  @include solid-button(#5bc0de, #46b8da, #31b0d5, #269abc);
+}
+
+.btn-default {
+  color: #333;
+  background-color: $white;
+  border-color: #ccc;
+  &:hover,
+  &:focus,
+  &:active,
+  &.active {
+    color: #333;
+    background-color: #e6e6e6;
+    border-color: #adadad;
+  }
+}
+
+.btn-block {
+  display: block;
+  width: 100%;
+}
+.btn-block + .btn-block {
+  margin-top: 5px;
+}
+
+.badge {
+  float: right;
+  background-color: $oscuro;
+}
+
+// Cards in the app's colors (the dark one is used for open appointments and forms).
+.panel-oscuro {
+  border-color: $oscuro;
+  > .card-header {
+    color: $white;
+    background-color: $oscuro;
+    border-color: $oscuro;
+  }
+}
+.panel-claro {
+  border-color: $claro;
+  > .card-header {
+    color: $white;
+    background-color: $claro;
+    border-color: $claro;
+  }
+}
+.panel-title {
+  margin-top: 0;
+  margin-bottom: 0;
+  font-size: 16px;
+  color: inherit;
+  > a {
+    color: inherit;
+  }
+}
+.panel-oscuro .accordion-toggle,
+.panel-claro .accordion-toggle {
+  color: $white;
+}
+
+// ---------------------------------------------------------------------------
+// App styles
+// ---------------------------------------------------------------------------
+.reminder {
+  display: none;
+}
+@media #{$smartphones} {
+  .reminder {
+    display: block;
+  }
+}
+
+%bar {
+  width: 35px;
+  height: 5px;
+  background-color: #333;
+  margin: 6px 0;
+  transition: 0.4s;
+}
+.menu {
+  position: fixed;
+  top: 12px;
+  margin-left: 20px;
+  cursor: pointer;
+  z-index: 2;
+  .bar1,
+  .bar2,
+  .bar3 {
+    @extend %bar;
+  }
+  .changebar1 {
+    @extend %bar;
+    transform: rotate(-45deg) translate(-9px, 6px);
+  }
+  .changebar2 {
+    @extend %bar;
+    opacity: 0;
+  }
+  .changebar3 {
+    @extend %bar;
+    transform: rotate(45deg) translate(-8px, -8px);
+  }
+}
+
+footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 1rem;
+  background-color: $gris;
+  text-align: center;
+}
+
+a {
+  color: $negro;
+  text-decoration: none;
+}
+
+.logo {
+  width: 50%;
+}
+
+.table-responsive {
+  height: 500px;
+}
+
+// Forms
+.form-group {
+  margin-bottom: 15px;
+  span {
+    position: inherit;
+    color: $oscuro;
+  }
+}
+.form-group.required > label:after {
+  content: '*';
+  color: red;
+  margin-left: 3px;
+}
+
+.switch {
+  position: relative;
+  display: inline-block;
+  width: 90px;
+  height: 30px;
+  input {
+    display: none;
+  }
+}
+.slider {
+  position: absolute;
+  cursor: pointer;
+  inset: 0;
+  background-color: #ca2222;
+  transition: 0.4s;
+  border-radius: 30px;
+  &:before {
+    position: absolute;
+    content: '';
+    height: 20px;
+    width: 20px;
+    left: 4px;
+    bottom: 5px;
+    background-color: white;
+    transition: 0.4s;
+    border-radius: 50%;
+  }
+  &:after {
+    content: 'OFF';
+    color: white;
+    display: block;
+    position: absolute;
+    transform: translate(-50%, -50%);
+    top: 50%;
+    left: 50%;
+    font-size: 10px;
+    font-family: Verdana, sans-serif;
+  }
+}
+input:checked + .slider {
+  background-color: #2ab934;
+  &:before {
+    transform: translateX(62px);
+  }
+  &:after {
+    content: 'ON';
+  }
+}
+input:focus + .slider {
+  box-shadow: 0 0 1px #2196f3;
+}
+
+input[type='file']:focus,
+input[type='radio']:focus,
+input[type='checkbox']:focus,
+.form-control:focus,
+.form-select:focus,
+.list-group-item:focus {
+  border-color: $oscuro;
+  outline: 0;
+  box-shadow:
+    inset 0 1px 1px rgba(0, 0, 0, 0.075),
+    0 0 8px $oscuro;
+}
+.input-group {
+  margin-bottom: 15px;
+}
+.jumbotron {
+  background-color: $white !important;
+  padding-top: 120px !important;
+}
+.form-group {
+  .ng-invalid.ng-dirty {
+    border-color: #fa787e !important;
+    outline: 0;
+    box-shadow:
+      inset 0 1px 1px rgba(0, 0, 0, 0.075),
+      0 0 8px #fa787e;
+  }
+  .ng-valid.ng-dirty {
+    border-color: #33cc00 !important;
+    outline: 0;
+    box-shadow:
+      inset 0 1px 1px rgba(0, 0, 0, 0.075),
+      0 0 8px #33cc00;
+  }
+}
+.iti {
+  width: 100% !important;
+}
+
+// Buttons
+.btn-oscuro {
+  color: $white;
+  background-color: $oscuro;
+  border-color: $oscuro;
+  &.active,
+  &:active,
+  &:focus,
+  &:hover {
+    color: $white;
+    background-color: $claro;
+    border-color: $claro;
+  }
+}
+.btn-claro {
+  color: $oscuro;
+  background-color: $white;
+  border-color: $oscuro;
+  &.active,
+  &:active,
+  &:focus,
+  &:hover {
+    color: $white;
+    background-color: $oscuro;
+    border-color: $oscuro;
+  }
+}
+.margintop {
+  margin-top: 65px;
+  margin-bottom: 25px;
+}
+.marginbottom {
+  margin-bottom: 30px;
+}
+.marginbottom70 {
+  margin-bottom: 70px;
+}
+.mbottom50 {
+  margin-bottom: 50px;
+}
+
+// "We have a Minyan!" animation (formerly from animate.css)
+@keyframes tada {
+  from {
+    transform: scale3d(1, 1, 1);
+  }
+  10%,
+  20% {
+    transform: scale3d(0.9, 0.9, 0.9) rotate3d(0, 0, 1, -3deg);
+  }
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, 3deg);
+  }
+  40%,
+  60%,
+  80% {
+    transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, -3deg);
+  }
+  to {
+    transform: scale3d(1, 1, 1);
+  }
+}
+.animated {
+  animation-duration: 1s;
+  animation-fill-mode: both;
+  &.infinite {
+    animation-iteration-count: infinite;
+  }
+  &.tada {
+    animation-name: tada;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animated {
+    animation: none;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Admin tables (filter row, sortable headers, pager)
+// ---------------------------------------------------------------------------
+.table {
+  width: 100%;
+  max-width: 100%;
+  margin-bottom: 0;
+}
+.ng-table {
+  th {
+    text-align: center;
+    user-select: none;
+  }
+  th.sortable {
+    cursor: pointer;
+    .sort-indicator {
+      padding-right: 18px;
+      position: relative;
+      &:after,
+      &:before {
+        content: '';
+        border-width: 0 4px 4px;
+        border-style: solid;
+        border-color: $oscuro transparent;
+        visibility: visible;
+        right: 5px;
+        top: 50%;
+        position: absolute;
+        opacity: 0.3;
+        margin-top: -4px;
+      }
+      &:before {
+        margin-top: 2px;
+        border-bottom: none;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-top: 4px solid $oscuro;
+      }
+      &:hover:after,
+      &:hover:before {
+        opacity: 1;
+      }
+    }
+    &.sort-desc,
+    &.sort-asc {
+      background-color: $white;
+      color: $negro;
+      text-shadow: 0 1px 1px rgba(255, 255, 255, 0.75);
+      .sort-indicator:after {
+        margin-top: -2px;
+        opacity: 0.6;
+      }
+      .sort-indicator:before {
+        visibility: hidden;
+      }
+    }
+    &.sort-desc .sort-indicator:after {
+      border-bottom: none;
+      border-left: 4px solid transparent;
+      border-right: 4px solid transparent;
+      border-top: 4px solid $oscuro;
+    }
+  }
+  th.filter .input-filter {
+    margin: 0;
+    display: block;
+    width: 100%;
+    min-height: 30px;
+  }
+}
+.ng-table-pagination {
+  margin-top: 0;
+}
+.pagination {
+  --bs-pagination-color: #{$oscuro};
+  --bs-pagination-hover-color: #{$oscuro};
+  --bs-pagination-focus-color: #{$oscuro};
+  --bs-pagination-active-bg: #{$oscuro};
+  --bs-pagination-active-border-color: #{$oscuro};
+}
+
+// ---------------------------------------------------------------------------
+// Dashboard sidebar
+// ---------------------------------------------------------------------------
+.sidebar {
+  background: $gris;
+  height: 100%;
+  width: 0;
+  position: fixed;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  overflow-x: hidden;
+  padding-top: 0;
+  transition: 0.5s;
+  ul {
+    margin-top: 60px;
+    list-style: none;
+    padding: 0;
+    li {
+      padding: 5px;
+      font-size: 20px;
+      color: $oscuro;
+      i {
+        padding: 5px 0;
+      }
+      &:hover {
+        background: $oscuro;
+        color: $white !important;
+        cursor: pointer;
+      }
+    }
+  }
+}
+#main {
+  transition: margin-left 0.5s;
+  padding: 20px;
+  padding-top: 30px;
+}
+@media screen and (max-height: 450px) {
+  .sidebar {
+    padding-top: 15px;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Registration
+// ---------------------------------------------------------------------------
+.register p {
+  margin-bottom: 15px;
+  margin-top: 50px;
+  font-size: 21px;
+  font-weight: 200;
+}
+
+// ---------------------------------------------------------------------------
+// Calendar
+// ---------------------------------------------------------------------------
+.cal-event-title {
+  color: $white;
+}
+.cal-day-view .cal-event,
+.cal-week-view .cal-event {
+  color: $white;
+}
+
+// ---------------------------------------------------------------------------
+// Home page
+// ---------------------------------------------------------------------------
+nav {
+  a,
+  a:focus,
+  a:hover {
+    color: $white;
+  }
+}
+.navbar-inverse {
+  background-color: $oscuro;
+  border-color: $oscuro;
+  .navbar-nav .nav-link {
+    color: $white;
+  }
+}
+.navbar-brand img {
+  width: 80%;
+  margin-top: -56px;
+  margin-bottom: -56px;
+}
+section {
+  padding: 60px 0;
+  overflow: hidden;
+}
+.masthead {
+  position: relative;
+  width: 100%;
+  padding-top: 150px;
+  padding-bottom: 100px;
+  margin-bottom: 2rem;
+  color: $white;
+  background-color: $oscuro;
+  background-image: linear-gradient(135deg, #215c5f, rgba(8, 8, 8, 0.8) 100%);
+  .header-content {
+    max-width: 500px;
+    margin-bottom: 100px;
+    text-align: center;
+    @media (min-width: 992px) {
+      margin-bottom: 0;
+      text-align: left;
+      h1 {
+        font-size: 50px;
+      }
+    }
+  }
+  .device-container {
+    max-width: 325px;
+    margin-right: auto;
+    margin-left: auto;
+    .screen img {
+      border-radius: 3px;
+      width: 100%;
+    }
+  }
+}
+.device-mockup {
+  position: relative;
+  width: 100%;
+  padding-bottom: 61.775701%;
+  &.iphone6_plus,
+  &.iphone6_plus.portrait {
+    padding-bottom: 201.76%;
+  }
+  > .device {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background-size: 100% 100%;
+    background-repeat: no-repeat;
+  }
+  &.iphone6_plus.white > .device {
+    background-image: url('/assets/images/iphone_6_plus_black_port.png');
+  }
+  > .device > .screen {
+    position: absolute;
+    overflow: hidden;
+  }
+  &.iphone6_plus > .device > .screen {
+    top: 11.58%;
+    bottom: 11.58%;
+    left: 5.97%;
+    right: 5.97%;
+  }
+}
+.svg-border-rounded svg {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3rem;
+  width: 100%;
+}
+.btn-outline {
+  border-radius: 300px;
+  font-family: Lato, Helvetica, Arial, sans-serif;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: $white;
+  border: 1px solid $white;
+  font-size: 11px;
+  padding: 15px 45px;
+  display: inline-block;
+  font-weight: 400;
+  text-align: center;
+  vertical-align: middle;
+  user-select: none;
+  background-color: transparent;
+  line-height: 1.5;
+  transition:
+    color 0.15s ease-in-out,
+    background-color 0.15s ease-in-out,
+    border-color 0.15s ease-in-out;
+}
+.homefooter {
+  position: relative;
+  background-color: $transparent;
+  color: $oscuro;
+  line-height: 100px;
+  font-size: medium;
+  font-weight: bold;
+}
+h1 > i {
+  font-size: 100px;
+}

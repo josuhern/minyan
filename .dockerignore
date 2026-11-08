@@ -1,0 +1,16 @@
+.git
+**/.DS_Store
+**/node_modules
+minyanimfrontend/.angular
+minyanimfrontend/dist
+minyanimfrontend/coverage
+minyanimfrontend/test-results
+minyanimbackend/log/*
+minyanimbackend/tmp/*
+minyanimbackend/files
+minyanimbackend/storage/*
+minyanimbackend/config/master.key
+minyanimbackend/.env*
+documentation
+.github
+task_docker.txt

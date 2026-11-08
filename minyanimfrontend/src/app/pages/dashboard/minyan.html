@@ -1,0 +1,142 @@
+<div class="row">
+  <div class="col-md-12 text-center">
+    <h2>{{ user()?.name }} {{ user()?.lastname }}</h2>
+    <h3>
+      {{ viewDate() | date: 'EEEE, MMMM d, y' }}
+      <i (click)="updateAttendance()" class="fa-solid fa-rotate-right"></i><br /><small>{{
+        viewDate() | date: 'HH:mma'
+      }}</small>
+    </h3>
+  </div>
+  <div class="row">
+    <div class="col-md-8 offset-md-2">
+      <app-alerts />
+      @if (prays()?.length === 0) {
+        <div class="alert alert-info">
+          <strong
+            >Sorry. No appointments registered for today.<br />
+            Ask to the app administrator of your synagogue to update them.</strong
+          >
+        </div>
+      }
+      <div class="panel-group" role="tablist">
+        @for (pray of prays(); track pray.id) {
+          <div class="card mb-1 {{ pray.panelClass }}">
+            <div class="card-header" role="tab">
+              <h4 class="panel-title">
+                <a
+                  role="button"
+                  href=""
+                  class="accordion-toggle"
+                  [attr.aria-expanded]="pray.open"
+                  (click)="$event.preventDefault(); toggle(pray)"
+                  >{{ pray.name }}</a
+                >
+              </h4>
+            </div>
+            @if (pray.open) {
+              <div class="card-body row">
+                @if (pray.minyan >= MINYAN_SIZE) {
+                  <div class="col-md-12">
+                    <div class="alert alert-success animated infinite tada" role="alert">
+                      <h5>We have a Minyan!</h5>
+                    </div>
+                  </div>
+                }
+                <div class="col-md-3 mbottom50 text-center">
+                  <h2>{{ pray.name }}</h2>
+                  <p>{{ pray.date | date: 'EEEE, MMMM d, y' }}</p>
+                  <p>{{ pray.date | date: 'HH:mma' }}</p>
+                  @if (pray.special) {
+                    <p>{{ pray.description }}</p>
+                  }
+                  <div class="btn-group-vertical" role="group" aria-label="Attendance">
+                    <button
+                      type="button"
+                      class="btn btn-success"
+                      [disabled]="pray.disabled"
+                      (click)="answer(pray.id, 1)"
+                    >
+                      I will be there
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-warning"
+                      [disabled]="pray.disabled"
+                      (click)="answer(pray.id, 2)"
+                    >
+                      Available, if needed
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      [disabled]="pray.disabled"
+                      (click)="answer(pray.id, 3)"
+                    >
+                      Sorry, Not available
+                    </button>
+                  </div>
+                  <button
+                    class="btn btn-info reminder"
+                    [disabled]="pray.disabled"
+                    (click)="sendReminder()"
+                  >
+                    Send reminder
+                  </button>
+                </div>
+                <div class="col-md-3">
+                  <div class="card border-success-subtle">
+                    <div class="card-header bg-success-subtle text-success-emphasis">
+                      <h3 class="panel-title">Confirmed</h3>
+                    </div>
+                    <div class="card-body">
+                      <div class="list-group">
+                        @for (attendance of withStatus(pray, 1); track attendance.id) {
+                          <a class="list-group-item list-group-item-success"
+                            ><i class="fa-solid fa-user"></i> {{ attendance.user_name }}
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <div class="card border-warning-subtle">
+                    <div class="card-header bg-warning-subtle text-warning-emphasis">
+                      <h3 class="panel-title">Available if needed</h3>
+                    </div>
+                    <div class="card-body">
+                      <div class="list-group">
+                        @for (attendance of withStatus(pray, 2); track attendance.id) {
+                          <a class="list-group-item list-group-item-warning"
+                            ><i class="fa-solid fa-user"></i> {{ attendance.user_name }}
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="col-md-3">
+                  <div class="card border-danger-subtle">
+                    <div class="card-header bg-danger-subtle text-danger-emphasis">
+                      <h3 class="panel-title">Not available</h3>
+                    </div>
+                    <div class="card-body">
+                      <div class="list-group">
+                        @for (attendance of withStatus(pray, 3); track attendance.id) {
+                          <a class="list-group-item list-group-item-danger"
+                            ><i class="fa-solid fa-user"></i> {{ attendance.user_name }}
+                          </a>
+                        }
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+</div>

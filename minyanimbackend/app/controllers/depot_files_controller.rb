@@ -1,124 +1,98 @@
-  class DepotFilesController < ApplicationController
-    skip_before_action :authenticate_request, only: [:show, :showByOwner, :index]
-    before_action :set_depot_file, only: [:show, :update, :destroy]
+class DepotFilesController < ApplicationController
+  skip_before_action :authenticate_request, only: [ :index, :show ]
+  before_action :set_depot_file, only: [ :show, :update, :destroy ]
 
-    # GET /depot_files
-    def index
-      if params[:owner].blank?
-        @depot_files = DepotFile.all
-        render json: @depot_files, status: :ok
-      else
-        @depot_files = DepotFile.where(owner_id: params[:owner])
-        if @depot_files.blank?
-          render json: @depot_files, status: :no_content
-        else
-          render json: @depot_files, status: :ok
-        end
-      end
+  # Uploaded files live under <app root>/files/<location>/<owner_id>/.
+  STORAGE_ROOT = Rails.root.join("files")
+
+  # GET /depot_files[?owner=] — 204 when the owner has no files.
+  def index
+    if params[:owner].blank?
+      render json: DepotFile.all
+    else
+      files = DepotFile.where(owner_id: params[:owner])
+      files.empty? ? head(:no_content) : render(json: files)
     end
-
-    def uniqueFile
-        @depot_files = DepotFile.find_by(owner_id: params[:owner])
-        if @depot_files.blank?
-          render json: @depot_files, status: :no_content
-        else
-          render json: @depot_files, status: :ok
-        end
-    end
-
-    def showByOwner
-      @depot_file = DepotFile.find_by(owner_id: params[:owner])
-      if @depot_file.blank?
-        render json: @depot_file, status: :no_content
-      else
-        extension = File.extname(@depot_file.path_file)
-        type = (extension === '.pdf') ?  'application/pdf' : 'image/*'
-        disposition = (extension === '.pdf') ?  'attachment' : 'inline'
-        data = open(@depot_file.path_file)
-        send_data(
-            data.read,
-            filename: File.basename(@depot_file.path_file),
-            type: type,
-            disposition: disposition,
-            stream: 'true',
-            buffer_size: '4096'
-        )
-      end
-    end
-
-    # GET /depot_files/1
-    def show
-      extension = File.extname(@depot_file.path_file)
-      type = (extension === '.pdf') ?  'application/pdf' : 'image/*'
-      disposition = (extension === '.pdf') ?  'attachment' : 'inline'
-      data = open(@depot_file.path_file)
-      send_data(
-          data.read,
-          filename: File.basename(@depot_file.path_file),
-          type: type,
-          disposition: disposition,
-          stream: 'true',
-          buffer_size: '4096'
-      )
-    end
-
-    # POST /depot_files
-    def create
-      save_incoming_file
-      @depot_file = DepotFile.new(depot_file_params)
-
-      if @depot_file.save
-        render json: @depot_file, status: :created
-      else
-        render json: @depot_file.errors, status: :unprocessable_entity
-      end
-    end
-
-    # PATCH/PUT /depot_files/1
-    def update
-      if @depot_file.update(depot_file_params)
-        render json: @depot_file
-      else
-        render json: @depot_file.errors, status: :unprocessable_entity
-      end
-    end
-
-    # DELETE /depot_files/1
-    def destroy
-      if @depot_file.destroy
-        FileUtils.rm @depot_file.path_file
-        @route = @depot_file.path_file.split(@depot_file.file_name)[0]
-        FileUtils.rm_rf @route
-      else
-        render json: @depot_file.errors, status: :unprocessable_entity
-      end
-    end
-
-    private
-      def save_incoming_file
-        file_name = params[:depot_file][:file_name]
-        location = params[:depot_file][:location]
-        file = params[:depot_file][:file]
-        dir_base = Dir.pwd + "/files/#{location}/#{params[:depot_file][:owner_id]}"
-        FileUtils.mkdir_p(dir_base) if !File.directory? dir_base
-        path_to_file = dir_base + "/#{file_name}#{File.extname(params[:depot_file][:originalName])}"
-        if File.exist? path_to_file
-          path_to_file = dir_base + "/#{file_name}#{1 + rand(1000)}#{File.extname(params[:depot_file][:originalName])}"
-        end
-        FileUtils.cp file.tempfile, path_to_file
-        params[:depot_file][:path_file] = path_to_file
-        params[:depot_file].delete :file
-        params[:depot_file].delete :location
-        params[:depot_file].delete :originalName
-      end
-
-      # Use callbacks to share common setup or constraints between actions.
-      def set_depot_file
-        @depot_file = DepotFile.find(params[:id])
-      end
-
-      # Only allow a trusted parameter "white list" through.
-      def depot_file_params
-        params.require(:depot_file).permit(:owner_id, :location, :originalName, :file, :path_file, :file_name)
-      end
   end
+
+  # GET /uniqueFile?owner= — the owner's file, or 204.
+  def unique_file
+    file = DepotFile.find_by(owner_id: params[:owner])
+    file ? render(json: file) : head(:no_content)
+  end
+
+  # GET /depot_files/1 — the file contents (PDFs as attachments, everything else inline).
+  def show
+    return render_not_found("File not found") unless stored_file?(@depot_file.path_file)
+
+    pdf = File.extname(@depot_file.path_file) == ".pdf"
+    send_data File.binread(@depot_file.path_file),
+              filename: File.basename(@depot_file.path_file),
+              type: pdf ? "application/pdf" : "image/*",
+              disposition: pdf ? "attachment" : "inline"
+  end
+
+  # POST /depot_files (multipart: depot_file[file, file_name, originalName, location, owner_id])
+  def create
+    @depot_file = DepotFile.new(owner_id: upload_params[:owner_id], file_name: upload_params[:file_name],
+                                path_file: store_upload)
+
+    if @depot_file.save
+      render json: @depot_file, status: :created
+    else
+      render json: @depot_file.errors, status: :unprocessable_content
+    end
+  end
+
+  # PATCH/PUT /depot_files/1
+  def update
+    if @depot_file.update(depot_file_params)
+      render json: @depot_file
+    else
+      render json: @depot_file.errors, status: :unprocessable_content
+    end
+  end
+
+  # DELETE /depot_files/1 — removes the record and the owner's upload directory.
+  def destroy
+    @depot_file.destroy!
+    return unless stored_file?(@depot_file.path_file)
+
+    FileUtils.rm_f(@depot_file.path_file)
+    FileUtils.rm_rf(File.dirname(@depot_file.path_file))
+  end
+
+  private
+    def set_depot_file
+      @depot_file = DepotFile.find(params.expect(:id))
+    end
+
+    def upload_params
+      params.expect(depot_file: [ :owner_id, :location, :originalName, :file, :file_name ])
+    end
+
+    def depot_file_params
+      params.expect(depot_file: [ :owner_id, :path_file, :file_name ])
+    end
+
+    # Only files written by store_upload may be served or deleted (path_file is client-editable).
+    def stored_file?(path)
+      expanded = File.expand_path(path.to_s)
+      expanded.start_with?("#{STORAGE_ROOT}/") && File.file?(expanded)
+    end
+
+    # Copies the uploaded tempfile into storage and returns its path. Path segments come from
+    # the client, so each is reduced to its basename to keep writes inside STORAGE_ROOT.
+    def store_upload
+      dir = STORAGE_ROOT.join(File.basename(upload_params[:location].to_s), File.basename(upload_params[:owner_id].to_s))
+      FileUtils.mkdir_p(dir)
+
+      name = File.basename(upload_params[:file_name].to_s)
+      extension = File.extname(upload_params[:originalName].to_s)
+      path = dir.join("#{name}#{extension}")
+      path = dir.join("#{name}#{rand(1..1000)}#{extension}") if path.exist?
+
+      FileUtils.cp(upload_params[:file].tempfile, path)
+      path.to_s
+    end
+end

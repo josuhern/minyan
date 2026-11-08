@@ -1,31 +1,23 @@
-# Development image for the Rails API.
-# Used by the repo-level compose.yaml; not intended for production.
-#
-# The Gemfile pins ruby '2.5.1' exactly. The full (buildpack-deps) image already has
-# the build toolchain and libpq-dev that native gems (pg, nokogiri, bcrypt, ffi) need,
-# so no apt-get is required (Debian stretch repos are archived).
-FROM ruby:2.5.1-stretch
+# Development image for the Rails API (used by the repo-level compose.yaml).
+# The production image is built by the Dockerfile at the repository root.
+ARG RUBY_VERSION=4.0.9
+FROM docker.io/library/ruby:$RUBY_VERSION-slim
 
-# Gemfile.lock was BUNDLED WITH 2.1.4; the base image pins Bundler 1.16 via
-# BUNDLER_VERSION, so override it.
+RUN apt-get update -qq && \
+    apt-get install --no-install-recommends -y build-essential curl git libpq-dev libyaml-dev pkg-config postgresql-client && \
+    rm -rf /var/lib/apt/lists /var/cache/apt/archives
+
 ENV LANG=C.UTF-8 \
-    BUNDLER_VERSION=2.1.4 \
-    BUNDLE_JOBS=4 \
-    BUNDLE_RETRY=3 \
-    DISABLE_SPRING=1
+    BUNDLE_PATH=/usr/local/bundle \
+    BUNDLE_JOBS=4
 
 WORKDIR /app
 
-RUN gem install bundler -v 2.1.4 --no-document --force
-
-COPY Gemfile Gemfile.lock ./
+COPY Gemfile Gemfile.lock .ruby-version ./
 RUN bundle install
 
 COPY . .
 
-COPY docker-entrypoint.dev.sh /usr/local/bin/docker-entrypoint.dev.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.dev.sh
-
 EXPOSE 3000
-ENTRYPOINT ["docker-entrypoint.dev.sh"]
-CMD ["bundle", "exec", "rails", "server", "-b", "0.0.0.0", "-p", "3000"]
+ENTRYPOINT ["bin/docker-entrypoint.dev"]
+CMD ["bin/rails", "server", "-b", "0.0.0.0", "-p", "3000"]

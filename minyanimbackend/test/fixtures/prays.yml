@@ -1,13 +1,11 @@
-# Read about fixtures at http://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+shacharit:
+  synagogue: beth_shalom
+  name: Shacharit
+  special: false
+  date: 2031-01-15 14:30:00 UTC
 
-one:
-  date: MyString
-  hour: MyString
-  complete: MyString
-  special: MyString
-
-two:
-  date: MyString
-  hour: MyString
-  complete: MyString
-  special: MyString
+island_maariv:
+  synagogue: island
+  name: Maariv
+  special: false
+  date: 2031-01-16 02:00:00 UTC

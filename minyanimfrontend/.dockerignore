@@ -1,7 +1,5 @@
 node_modules
-bower_components
 dist
-.tmp
+.angular
 coverage
-.DS_Store
 **/.DS_Store

@@ -1,0 +1,127 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-clock"></i> Schedule</h2>
+    </div>
+  </div>
+  <div class="col-md-12">
+    <form class="form-style row" #prayForm="ngForm" (ngSubmit)="prayForm.valid && save(prayForm)">
+      <app-alerts />
+      <div class="col-md-12">
+        <div class="form-group required">
+          <label for="special">This is an special appointment?</label>
+          <div class="form-group">
+            <label class="switch">
+              <input
+                type="checkbox"
+                [(ngModel)]="special"
+                id="special"
+                name="special"
+                class="form-control"
+              />
+              <div class="slider round"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group required">
+          <label for="name">Name</label>
+          <input
+            type="text"
+            [(ngModel)]="pray.name"
+            #name="ngModel"
+            placeholder="Name"
+            class="form-control"
+            id="name"
+            name="name"
+            required
+          />
+          <app-field-error [control]="name">Please, Write a name.</app-field-error>
+        </div>
+      </div>
+      @if (special) {
+        <div class="col-md-12">
+          <div class="form-group required">
+            <label for="description">Description</label>
+            <textarea
+              [(ngModel)]="pray.description"
+              #description="ngModel"
+              placeholder="Description"
+              class="form-control"
+              id="description"
+              name="description"
+              required
+            ></textarea>
+            <app-field-error [control]="description">Please, Write a description.</app-field-error>
+          </div>
+        </div>
+      }
+      <div [ngClass]="special ? 'col-md-12' : 'col-md-6'">
+        <div class="form-group required">
+          <label for="from">Date to start</label>
+          <input
+            type="date"
+            [(ngModel)]="pray.from"
+            #fromCtrl="ngModel"
+            placeholder="From"
+            class="form-control"
+            id="from"
+            name="from"
+            required
+          />
+          <app-field-error [control]="fromCtrl">Please, Select from date.</app-field-error>
+        </div>
+      </div>
+      @if (!special) {
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="to">Date to end</label>
+            <input
+              type="date"
+              [(ngModel)]="pray.to"
+              #toCtrl="ngModel"
+              placeholder="To"
+              class="form-control"
+              id="to"
+              name="to"
+              required
+            />
+            <app-field-error [control]="toCtrl">Please, Select to date.</app-field-error>
+          </div>
+        </div>
+      }
+      <div class="col-md-12">
+        <div class="form-group required">
+          <label for="hour">Time</label>
+          <input
+            type="time"
+            id="hour"
+            name="hour"
+            [(ngModel)]="pray.hour"
+            #hourCtrl="ngModel"
+            placeholder="HH:mm"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="hourCtrl">Please, Select an hour.</app-field-error>
+        </div>
+      </div>
+      <div class="text-center">
+        @if (prayForm.valid || loading()) {
+          <button class="btn btn-oscuro" [disabled]="loading()">
+            @if (loading()) {
+              <i class="fa-solid fa-circle-notch fa-spin"></i>
+            }
+            Save
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+  <div class="col-md-12">
+    <a routerLink="/dashboard/listPray" class="btn btn-danger"
+      ><i class="fa-solid fa-arrow-left"></i> Back</a
+    >
+  </div>
+</div>

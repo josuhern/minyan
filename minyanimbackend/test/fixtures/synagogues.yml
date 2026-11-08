@@ -1,11 +1,10 @@
-# Read about fixtures at http://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+island:
+  name: Island Synagogue
+  address: 8685 SE 47th St, Mercer Island, WA 98040
+  phone: 206 275 1539
 
-one:
-  name: MyString
-  address: MyString
-  phone: MyString
-
-two:
-  name: MyString
-  address: MyString
-  phone: MyString
+beth_shalom:
+  name: Beth Shalom
+  address: 1 Main St
+  phone: "+12065550199"
+  message: Please come to minyan

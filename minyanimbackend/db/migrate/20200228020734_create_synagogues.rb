@@ -1,5 +1,5 @@
 class CreateSynagogues < ActiveRecord::Migration[5.2]
-	enable_extension 'uuid-ossp'
+  enable_extension 'uuid-ossp'
 enable_extension 'pgcrypto'
   def change
     create_table :synagogues, id: :uuid do |t|

@@ -1,0 +1,56 @@
+<div class="container">
+  <div class="row">
+    <div class="col-md-12">
+      <div class="page-header">
+        <h1 class="text-center">
+          <i class="fa-solid fa-synagogue"></i><br />Synagogues using this app
+        </h1>
+      </div>
+      <div class="col-md-12">
+        <div class="form-group">
+          <label class="visually-hidden" for="search">Search by name</label>
+          <div class="input-group">
+            <input
+              type="text"
+              id="search"
+              [ngModel]="searchText()"
+              (ngModelChange)="searchText.set($event)"
+              class="form-control"
+              placeholder="Search by name"
+            />
+            <span class="input-group-text"
+              ><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i
+            ></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-12">
+      <div class="row">
+        @for (column of columns(); track $index) {
+          <div class="col-sm-6 col-md-4">
+            @for (x of column; track x.id) {
+              <div class="thumbnail">
+                <div class="caption">
+                  <h3>{{ x.name }}</h3>
+                  <p><strong>Address: </strong>{{ x.address }}</p>
+                  <p><strong>Phone: </strong>{{ x.phone }}</p>
+                  <p>
+                    <a class="btn btn-block btn-claro" [routerLink]="'/registerUser' + x.id"
+                      >Add me to this Synagogue</a
+                    >
+                  </p>
+                </div>
+              </div>
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <div class="col-md-12">
+      <a routerLink="/registrar" class="btn btn-danger"
+        ><i class="fa-solid fa-arrow-left"></i> Back</a
+      >
+    </div>
+  </div>
+</div>

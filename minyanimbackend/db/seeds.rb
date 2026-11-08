@@ -1,9 +1,23 @@
-# This file should contain all the record creation needed to seed the database with its default values.
-# The data can then be loaded with the rails db:seed command (or created alongside the database with db:setup).
-#
-# Examples:
-#
-#   movies = Movie.create([{ name: 'Star Wars' }, { name: 'Lord of the Rings' }])
-#   Character.create(name: 'Luke', movie: movies.first)
-#Seed Basic Users
-UsersDB.new
+# Initial data: one synagogue, the three user types the app relies on
+# ("Root", "Admin", "User"), and a Root account to sign in with.
+# Loaded by `bin/rails db:seed` (and by `db:prepare` when it creates the database).
+root_site = Synagogue.create!(
+  name: "Island Synagogue",
+  address: "8685 SE 47th St, Mercer Island, WA 98040",
+  phone: "206 275 1539"
+)
+
+root = UserType.create!(name: "Root")
+UserType.create!(name: "Admin")
+UserType.create!(name: "User")
+
+User.create!(
+  name: "Josue",
+  lastname: "Hernandez Mateo",
+  email: "yhoshua6@gmail.com",
+  password: User::DEFAULT_PASSWORD,
+  password_confirmation: User::DEFAULT_PASSWORD,
+  active: true,
+  user_type: root,
+  synagogue: root_site
+)

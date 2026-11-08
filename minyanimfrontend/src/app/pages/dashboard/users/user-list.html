@@ -1,0 +1,99 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-users"></i> Users</h2>
+    </div>
+  </div>
+  <div class="col-md-2">
+    @if (state.canDownload()) {
+      <button type="button" class="btn btn-default" (click)="download()">
+        <i class="fa-solid fa-download">&nbsp;</i>Download CSV
+      </button>
+    }
+  </div>
+  <div class="col-md-2 offset-md-8">
+    @if (state.permissions()?.write) {
+      <a routerLink="/dashboard/usuariosAlta" class="btn btn-oscuro btn-block">New User</a>
+    }
+  </div>
+  <div class="col-md-12">
+    <app-alerts />
+    <div class="table-responsive">
+      @let t = table();
+      <table class="table ng-table">
+        <thead>
+          <tr class="ng-table-sort-header">
+            <th appSortHeader="name" [table]="t">First name</th>
+            <th appSortHeader="lastname" [table]="t">Last name</th>
+            <th appSortHeader="email" [table]="t">Email</th>
+            <th appSortHeader="phone" [table]="t">Phone</th>
+            <th appSortHeader="synagogue_name" [table]="t">Synagogue</th>
+            <th appSortHeader="active" [table]="t">Active</th>
+            @if (state.canDelete()) {
+              <th class="header"></th>
+            }
+            @if (state.permissions()?.edit) {
+              <th class="header"></th>
+            }
+            @if (state.permissions()?.read) {
+              <th class="header"></th>
+            }
+          </tr>
+          <tr class="ng-table-filters">
+            <th appFilterCell="name" [table]="t"></th>
+            <th appFilterCell="lastname" [table]="t"></th>
+            <th appFilterCell="email" [table]="t"></th>
+            <th appFilterCell="phone" [table]="t"></th>
+            <th appFilterCell="synagogue_name" [table]="t"></th>
+            <th appFilterCell="active" [table]="t"></th>
+            @if (state.canDelete()) {
+              <th class="filter"></th>
+            }
+            @if (state.permissions()?.edit) {
+              <th class="filter"></th>
+            }
+            @if (state.permissions()?.read) {
+              <th class="filter"></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of t.pageRows(); track x.id) {
+            <tr>
+              <td>{{ x.name }}</td>
+              <td>{{ x.lastname }}</td>
+              <td>{{ x.email }}</td>
+              <td>{{ x.phone }}</td>
+              <td>{{ x.synagogue_name }}</td>
+              <td>{{ x.active }}</td>
+              @if (state.canDelete() && x.user_type_name !== 'Root') {
+                <td>
+                  <button class="btn btn-danger btn-block" (click)="delete(x)">Delete</button>
+                </td>
+              }
+              @if (state.permissions()?.edit) {
+                <td>
+                  <a
+                    class="btn btn-warning btn-block"
+                    [routerLink]="['/dashboard/usuariosEditar', x.id]"
+                    >Edit</a
+                  >
+                </td>
+              }
+              @if (state.permissions()?.read) {
+                <td>
+                  <a
+                    class="btn btn-success btn-block"
+                    [routerLink]="['/dashboard/usuariosVista', x.id]"
+                    >More</a
+                  >
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [table]="t" />
+    </div>
+  </div>
+</div>

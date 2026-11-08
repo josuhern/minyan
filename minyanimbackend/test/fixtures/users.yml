@@ -1,17 +1,39 @@
-# Read about fixtures at http://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+<% digest = BCrypt::Password.create(User::DEFAULT_PASSWORD, cost: BCrypt::Engine::MIN_COST) %>
+root:
+  name: Josue
+  lastname: Hernandez Mateo
+  email: root@example.com
+  password_digest: <%= digest %>
+  active: true
+  user_type: root
+  synagogue: island
 
-one:
-  name: MyString
-  lastname: MyString
-  email: MyString
-  phone: MyString
-  address: MyString
-  password_digest: MyString
+admin:
+  name: Ben
+  lastname: Cohen
+  email: ben@example.com
+  phone: "+12065550104"
+  password_digest: <%= digest %>
+  active: true
+  user_type: admin
+  synagogue: beth_shalom
 
-two:
-  name: MyString
-  lastname: MyString
-  email: MyString
-  phone: MyString
-  address: MyString
-  password_digest: MyString
+member:
+  name: Ana
+  lastname: Levi
+  email: ana@example.com
+  phone: "+12065550101"
+  password_digest: <%= digest %>
+  active: true
+  user_type: user
+  synagogue: beth_shalom
+
+inactive:
+  name: Dan
+  lastname: Katz
+  email: dan@example.com
+  phone: "+12065550105"
+  password_digest: <%= digest %>
+  active: false
+  user_type: user
+  synagogue: beth_shalom

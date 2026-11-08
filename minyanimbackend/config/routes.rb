@@ -1,21 +1,25 @@
 Rails.application.routes.draw do
-  post '/authenticate', to: 'authentication#authenticate'
-  post '/updatePassword', to: 'users#updatePassword'
-  post '/forgotPassword', to: 'users#forgotPassword'
-  get '/checkEmail', to: 'users#checkEmail'
-  get '/defaultUserType', to: 'user_types#defaultUserType'
-  get '/adminUserType', to: 'user_types#adminUserType'
-  get '/usersByUser', to: 'users#usersByUser'
-  get '/activeUsers', to: 'users#activeUsers'
-  get '/uniqueFile', to: 'depot_files#uniqueFile'
-  get '/praysBySynagogue', to: 'prays#praysBySynagogue'
-  get '/todayPrays', to: 'prays#todayPrays'
-  get '/getAttendance', to: 'minyanims#getAttendance'
+  # Paths are part of the public API used by the web and mobile frontends; keep them stable.
+  post "/authenticate", to: "authentication#authenticate"
+  post "/updatePassword", to: "users#update_password"
+  post "/forgotPassword", to: "users#forgot_password"
+  get "/checkEmail", to: "users#check_email"
+  get "/defaultUserType", to: "user_types#default_user_type"
+  get "/adminUserType", to: "user_types#admin_user_type"
+  get "/usersByUser", to: "users#users_by_user"
+  get "/activeUsers", to: "users#active_users"
+  get "/uniqueFile", to: "depot_files#unique_file"
+  get "/praysBySynagogue", to: "prays#prays_by_synagogue"
+  get "/todayPrays", to: "prays#today_prays"
+  get "/getAttendance", to: "minyanims#attendance"
+
   resources :minyanims
   resources :prays
   resources :depot_files
   resources :users
   resources :user_types
   resources :synagogues
-  # For details on the DSL available within this file, see http://guides.rubyonrails.org/routing.html
+
+  # Health check for load balancers and container orchestration (200 when the app boots).
+  get "up" => "rails/health#show", as: :rails_health_check
 end

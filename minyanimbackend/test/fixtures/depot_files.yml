@@ -1,9 +1,1 @@
-# Read about fixtures at http://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
-
-one:
-  path_file: MyString
-  file_name: MyString
-
-two:
-  path_file: MyString
-  file_name: MyString
+# Intentionally empty; upload tests create their own records.

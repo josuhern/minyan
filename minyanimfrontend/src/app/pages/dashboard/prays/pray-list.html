@@ -1,0 +1,96 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-clock"></i> Schedule</h2>
+    </div>
+  </div>
+  <div class="col-md-2">
+    @if (state.canDownload()) {
+      <button type="button" class="btn btn-default" (click)="download()">
+        <i class="fa-solid fa-download">&nbsp;</i>Download CSV
+      </button>
+    }
+  </div>
+  <div class="col-md-2 offset-md-6">
+    @if (state.permissions()?.write) {
+      <a routerLink="/dashboard/listPray" class="btn btn-oscuro btn-block">See Calendar</a>
+    }
+  </div>
+  <div class="col-md-2">
+    @if (state.permissions()?.write) {
+      <a routerLink="/dashboard/addPray" class="btn btn-oscuro btn-block">New Appointment</a>
+    }
+  </div>
+  <div class="col-md-12">
+    <app-alerts />
+    <div class="table-responsive">
+      @let t = table();
+      <table class="table ng-table">
+        <thead>
+          <tr class="ng-table-sort-header">
+            <th appSortHeader="name" [table]="t">Name</th>
+            <th appSortHeader="date" [table]="t">Date</th>
+            <th appSortHeader="date" [table]="t">Hour</th>
+            <th appSortHeader="special" [table]="t">Special</th>
+            @if (state.canDelete()) {
+              <th class="header"></th>
+            }
+            @if (state.permissions()?.edit) {
+              <th class="header"></th>
+            }
+            @if (state.permissions()?.read) {
+              <th class="header"></th>
+            }
+          </tr>
+          <tr class="ng-table-filters">
+            <th appFilterCell="name" [table]="t"></th>
+            <th appFilterCell="date" [table]="t"></th>
+            <th appFilterCell="date" [table]="t"></th>
+            <th appFilterCell="special" [table]="t"></th>
+            @if (state.canDelete()) {
+              <th class="filter"></th>
+            }
+            @if (state.permissions()?.edit) {
+              <th class="filter"></th>
+            }
+            @if (state.permissions()?.read) {
+              <th class="filter"></th>
+            }
+          </tr>
+        </thead>
+        <tbody>
+          @for (x of t.pageRows(); track x.id) {
+            <tr>
+              <td>{{ x.name }}</td>
+              <td>{{ x.date | date: 'EEEE, MMMM d, y' }}</td>
+              <td>{{ x.date | date: 'HH:mma' }}</td>
+              <td>{{ x.special }}</td>
+              @if (state.canDelete()) {
+                <td>
+                  <button class="btn btn-danger btn-block" (click)="delete(x)">Delete</button>
+                </td>
+              }
+              @if (state.permissions()?.edit) {
+                <td>
+                  <a
+                    class="btn btn-warning btn-block"
+                    [routerLink]="['/dashboard/updatePray', x.id]"
+                    >Edit</a
+                  >
+                </td>
+              }
+              @if (state.permissions()?.read) {
+                <td>
+                  <a class="btn btn-success btn-block" [routerLink]="['/dashboard/readPray', x.id]"
+                    >More</a
+                  >
+                </td>
+              }
+            </tr>
+          }
+        </tbody>
+      </table>
+      <app-pager [table]="t" />
+    </div>
+  </div>
+</div>

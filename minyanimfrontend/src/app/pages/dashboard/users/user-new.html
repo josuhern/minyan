@@ -1,0 +1,135 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-users"></i> New User</h2>
+    </div>
+  </div>
+</div>
+<div class="row">
+  <div class="col-md-12">
+    <form class="form-style row" #userForm="ngForm" (ngSubmit)="userForm.valid && save(userForm)">
+      <app-alerts />
+      <div class="col-md-6">
+        <div class="form-group required">
+          <label for="name">First name</label>
+          <input
+            type="text"
+            [(ngModel)]="user.name"
+            #name="ngModel"
+            id="name"
+            name="name"
+            placeholder="First name"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="name">Please, write a name.</app-field-error>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group required">
+          <label for="lastname">Last name</label>
+          <input
+            type="text"
+            [(ngModel)]="user.lastname"
+            #lastname="ngModel"
+            id="lastname"
+            name="lastname"
+            placeholder="Last name"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="lastname">Plase, write a lastname</app-field-error>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group required">
+          <label for="email">Email</label>
+          <input
+            type="email"
+            email
+            [(ngModel)]="user.email"
+            #email="ngModel"
+            id="email"
+            name="email"
+            placeholder="Email"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="email">That is not a valid email.</app-field-error>
+        </div>
+      </div>
+      <div class="col-md-6">
+        <div class="form-group required">
+          <label for="phone">Phone</label>
+          <input
+            type="text"
+            appIntlTel
+            [(ngModel)]="user.phone"
+            #phone="ngModel"
+            id="phone"
+            name="phone"
+            placeholder="Phone"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="phone">Please, write a phone number.</app-field-error>
+        </div>
+      </div>
+      @if (state.allow() === 'Root') {
+        <div class="col-md-12">
+          <div class="form-group required">
+            <label for="synagogue_id">Synagogue</label>
+            <select
+              [(ngModel)]="user.synagogue_id"
+              id="synagogue_id"
+              name="synagogue_id"
+              class="form-select"
+              required
+            >
+              <option disabled value="">Select a Synagogue</option>
+              @for (x of data.sites(); track x.id) {
+                <option [value]="x.id">{{ x.name }}</option>
+              }
+            </select>
+          </div>
+        </div>
+      }
+      <div class="col-md-12">
+        <div class="form-group required">
+          <label for="user_type_id">User Type</label>
+          <select
+            [(ngModel)]="user.user_type_id"
+            #userType="ngModel"
+            id="user_type_id"
+            name="user_type_id"
+            class="form-select"
+            required
+          >
+            <option disabled value="">Select an user type</option>
+            @for (x of data.userTypes(); track x.id) {
+              @if (x.name !== 'Root') {
+                <option [value]="x.id">{{ x.name }}</option>
+              }
+            }
+          </select>
+          <app-field-error [control]="userType">Please, select a user type</app-field-error>
+        </div>
+      </div>
+      <div class="text-center">
+        @if (userForm.valid || loading()) {
+          <button class="btn btn-oscuro" [disabled]="loading()">
+            @if (loading()) {
+              <i class="fa-solid fa-circle-notch fa-spin"></i>
+            }
+            Save
+          </button>
+        }
+      </div>
+    </form>
+  </div>
+  <div class="col-md-12">
+    <a routerLink="/dashboard/usuariosLista" class="btn btn-danger"
+      ><i class="fa-solid fa-arrow-left"></i> Back</a
+    >
+  </div>
+</div>

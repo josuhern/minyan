@@ -1,0 +1,184 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-user"></i> Profile</h2>
+    </div>
+    <h4>My data</h4>
+    <br />
+    @if (user(); as user) {
+      <form
+        class="form-style row"
+        #userForm="ngForm"
+        (ngSubmit)="userForm.valid && updateUser(userForm, user)"
+      >
+        <app-alerts />
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="name">First name</label>
+            <input
+              type="text"
+              [(ngModel)]="user.name"
+              #name="ngModel"
+              id="name"
+              name="name"
+              placeholder="First name"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="name">Please, write your first name.</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="lastname">Last name</label>
+            <input
+              type="text"
+              [(ngModel)]="user.lastname"
+              #lastname="ngModel"
+              id="lastname"
+              name="lastname"
+              placeholder="Last name"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="lastname">Please, write your last name</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="email">Email</label>
+            <input
+              type="email"
+              email
+              [(ngModel)]="user.email"
+              #email="ngModel"
+              id="email"
+              name="email"
+              placeholder="Correo"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="email">Parece que ese correo no es valido.</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="phone">Phone</label>
+            <input
+              type="text"
+              appIntlTel
+              [(ngModel)]="user.phone"
+              #phone="ngModel"
+              id="phone"
+              name="phone"
+              placeholder="Phone"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="phone">Please, write your phone.</app-field-error>
+          </div>
+        </div>
+        <div class="text-center">
+          @if (userForm.valid) {
+            <button class="btn btn-oscuro">Save</button>
+          }
+        </div>
+      </form>
+      <br />
+      <div class="page-header">
+        <h4>Update my password</h4>
+      </div>
+      <form
+        class="form-style row"
+        #passwordForm="ngForm"
+        (ngSubmit)="passwordForm.valid && updatePassword(passwordForm, user)"
+      >
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="password">New password</label>
+            <input
+              type="password"
+              [(ngModel)]="password"
+              #passwordCtrl="ngModel"
+              id="password"
+              name="password"
+              placeholder="New Password"
+              class="form-control"
+              minlength="6"
+              required
+            />
+            <app-field-error [control]="passwordCtrl"
+              >New password has to be at least 6 characters.</app-field-error
+            >
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="password_confirmation">Repeat password</label>
+            <input
+              type="password"
+              [(ngModel)]="passwordConfirmation"
+              #confirmation="ngModel"
+              [appMatches]="password"
+              id="password_confirmation"
+              name="password_confirmation"
+              placeholder="Repeat password"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="confirmation">Passwords don't match</app-field-error>
+          </div>
+        </div>
+        <div class="text-center">
+          @if (passwordForm.valid || loadingPassword()) {
+            <button class="btn btn-oscuro" [disabled]="loadingPassword()">
+              @if (loadingPassword()) {
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+              }
+              Update password
+            </button>
+          }
+        </div>
+      </form>
+    }
+  </div>
+  @if (state.permissions()?.delete) {
+    <div class="col-md-12">
+      <div class="page-header"><h4>Settings</h4></div>
+      <div class="row">
+        <div class="col-md-2">
+          <label for="deleteEnable">Enable delete</label>
+          <div class="form-group">
+            <label class="switch">
+              <input
+                type="checkbox"
+                [checked]="state.deleteEnable()"
+                (change)="state.deleteEnable.set($any($event.target).checked)"
+                id="deleteEnable"
+                name="deleteEnable"
+                class="form-control"
+              />
+              <div class="slider round"></div>
+            </label>
+          </div>
+        </div>
+        <div class="col-md-2">
+          <label for="downloadEnable">Enable downloads</label>
+          <div class="form-group">
+            <label class="switch">
+              <input
+                type="checkbox"
+                [checked]="state.downloadEnable()"
+                (change)="state.downloadEnable.set($any($event.target).checked)"
+                id="downloadEnable"
+                name="downloadEnable"
+                class="form-control"
+              />
+              <div class="slider round"></div>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+</div>

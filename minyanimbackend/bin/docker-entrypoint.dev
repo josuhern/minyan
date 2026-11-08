@@ -1,0 +1,14 @@
+#!/bin/bash -e
+# Dev entrypoint for the API container (see the repo-level compose.yaml).
+
+# A server.pid left in the bind-mounted tmp/ by a previous run blocks Puma.
+rm -f tmp/pids/server.pid
+
+# The Gemfile may have changed since the image was built.
+bundle check >/dev/null 2>&1 || bundle install
+
+# Creates the database, loads the schema and seeds it on first boot;
+# afterwards only runs pending migrations, so local data is kept.
+bin/rails db:prepare
+
+exec "${@}"

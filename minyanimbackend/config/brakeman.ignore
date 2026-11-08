@@ -1,0 +1,51 @@
+{
+  "ignored_warnings": [
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "753ae8b3d551208465a8baa8611768a22bc8cb4f045c29042ff1738a0c3cd977",
+      "check_name": "FileAccess",
+      "message": "Model attribute used in file name",
+      "file": "app/controllers/depot_files_controller.rb",
+      "line": 62,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "FileUtils.rm_rf(File.dirname(DepotFile.find(params.expect(:id)).path_file))",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "DepotFilesController",
+        "method": "destroy"
+      },
+      "user_input": "DepotFile.find(params.expect(:id)).path_file",
+      "confidence": "Weak",
+      "cwe_id": [
+        22
+      ],
+      "note": "path_file is only deleted after stored_file? confirms it resolves to a regular file inside DepotFilesController::STORAGE_ROOT."
+    },
+    {
+      "warning_type": "File Access",
+      "warning_code": 16,
+      "fingerprint": "dcd6d3e70a036a3049aa50766c400747e49327d3b8f1fc189e6bc8002b1e80b1",
+      "check_name": "FileAccess",
+      "message": "Model attribute used in file name",
+      "file": "app/controllers/depot_files_controller.rb",
+      "line": 61,
+      "link": "https://brakemanscanner.org/docs/warning_types/file_access/",
+      "code": "FileUtils.rm_f(DepotFile.find(params.expect(:id)).path_file)",
+      "render_path": null,
+      "location": {
+        "type": "method",
+        "class": "DepotFilesController",
+        "method": "destroy"
+      },
+      "user_input": "DepotFile.find(params.expect(:id)).path_file",
+      "confidence": "Medium",
+      "cwe_id": [
+        22
+      ],
+      "note": "path_file is only deleted after stored_file? confirms it resolves to a regular file inside DepotFilesController::STORAGE_ROOT."
+    }
+  ],
+  "brakeman_version": "8.1.0"
+}

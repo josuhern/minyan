@@ -1,12 +1,14 @@
 class AuthenticationController < ApplicationController
   skip_before_action :authenticate_request
 
+  # POST /authenticate
   def authenticate
-    command = AuthenticateUser.call(params[:email], params[:password])
-    if command.success?
-      render json: { auth_token: command.result }
+    result = AuthenticateUser.call(params[:email], params[:password])
+
+    if result.success?
+      render json: { auth_token: result.token }
     else
-      render json: { error: command.errors }, status: :unauthorized
+      render json: { error: result.errors }, status: :unauthorized
     end
   end
 end

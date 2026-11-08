@@ -1,0 +1,105 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-clock"></i> Edit {{ pray()?.name }}</h2>
+    </div>
+  </div>
+  <div class="col-md-12">
+    @if (pray(); as pray) {
+      <form
+        class="form-style row"
+        #prayForm="ngForm"
+        (ngSubmit)="prayForm.valid && update(prayForm, pray)"
+      >
+        <app-alerts />
+        <div class="col-md-12">
+          <div class="form-group">
+            <label for="special">This is an special appointment?</label>
+            <div class="form-group">
+              <label class="switch">
+                <input
+                  type="checkbox"
+                  [(ngModel)]="pray.special"
+                  id="special"
+                  name="special"
+                  class="form-control"
+                />
+                <div class="slider round"></div>
+              </label>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-12">
+          <div class="form-group required">
+            <label for="name">Name</label>
+            <input
+              type="text"
+              [(ngModel)]="pray.name"
+              placeholder="Name"
+              class="form-control"
+              id="name"
+              name="name"
+              required
+            />
+          </div>
+        </div>
+        @if (pray.special) {
+          <div class="col-md-12">
+            <div class="form-group required">
+              <label for="description">Description</label>
+              <textarea
+                [(ngModel)]="pray.description"
+                placeholder="Description"
+                class="form-control"
+                id="description"
+                name="description"
+                required
+              ></textarea>
+            </div>
+          </div>
+        }
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="from">Date</label>
+            <input
+              type="date"
+              [(ngModel)]="pray.date"
+              placeholder="From"
+              class="form-control"
+              id="from"
+              name="from"
+              required
+            />
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="hour">Time</label>
+            <input
+              type="time"
+              id="hour"
+              name="hour"
+              [(ngModel)]="pray.date"
+              placeholder="HH:mm"
+              class="form-control"
+              required
+            />
+          </div>
+        </div>
+        <div class="text-center">
+          @if (prayForm.valid) {
+            <button class="btn btn-oscuro">Update</button>
+          }
+        </div>
+      </form>
+      <div class="text-center">
+        <button (click)="delete(pray)" class="btn btn-danger">Delete</button>
+      </div>
+    }
+  </div>
+  <div class="col-md-12">
+    <a routerLink="/dashboard/controlsPray" class="btn btn-danger"
+      ><i class="fa-solid fa-arrow-left"></i> Back</a
+    >
+  </div>
+</div>

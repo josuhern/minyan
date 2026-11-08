@@ -1,7 +1,8 @@
-# Read about fixtures at http://api.rubyonrails.org/classes/ActiveRecord/FixtureSet.html
+root:
+  name: Root
 
-one:
-  name: MyString
+admin:
+  name: Admin
 
-two:
-  name: MyString
+user:
+  name: User

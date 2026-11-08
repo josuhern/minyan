@@ -1,10 +1,7 @@
-class ExampleMailer < ActionMailer::Base
-  default from: 'appminyanim@gmail.com'
-  layout 'mailer'
-
+# Welcome email sent when an account is created.
+class ExampleMailer < ApplicationMailer
   def sample_email(user)
     @user = user
-    mail(to: @user.email, subject: 'Welcome to Minyanim')
-    render json: @user, status: :created, location: @user
+    mail(to: @user.email, subject: "Welcome to Minyanim")
   end
 end

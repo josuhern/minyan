@@ -1,0 +1,184 @@
+<div class="container">
+  <div class="row">
+    <div class="col-md-12">
+      <div class="page-header">
+        <h1 class="text-center"><i class="fa-solid fa-synagogue"></i><br />New Synagogue</h1>
+      </div>
+    </div>
+    <div class="col-md-12">
+      <app-alerts />
+      <form class="form-style row" #siteForm="ngForm" (ngSubmit)="siteForm.valid && save(siteForm)">
+        <div class="col-md-6">
+          <div class="card panel-oscuro">
+            <div class="card-header">Synagogue information</div>
+            <div class="card-body">
+              @if (showSynagogueHint()) {
+                <div class="alert alert-info alert-dismissible" role="alert">
+                  <button
+                    type="button"
+                    class="btn-close"
+                    (click)="showSynagogueHint.set(false)"
+                    aria-label="Close"
+                  ></button>
+                  Please fulfill all the data related with your Synagogue
+                </div>
+              }
+              <div class="form-group required">
+                <label for="name">Synagogue name</label>
+                <input
+                  type="text"
+                  [(ngModel)]="site.name"
+                  #name="ngModel"
+                  placeholder="Synagogue name"
+                  class="form-control"
+                  id="name"
+                  name="name"
+                  required
+                />
+                <app-field-error [control]="name">Please, write a name.</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="address">Synagogue address</label>
+                <input
+                  type="text"
+                  [(ngModel)]="site.address"
+                  #address="ngModel"
+                  placeholder="Synagogue address"
+                  class="form-control"
+                  id="address"
+                  name="address"
+                  required
+                />
+                <app-field-error [control]="address">Please, write an address.</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="phone">Synagogue phone</label>
+                <input
+                  type="text"
+                  appIntlTel
+                  [(ngModel)]="site.phone"
+                  #phone="ngModel"
+                  placeholder="Synagogue phone"
+                  class="form-control"
+                  id="phone"
+                  name="phone"
+                  required
+                />
+                <app-field-error [control]="phone">Please, write a phone number.</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="message">SMS Reminder</label>
+                <input
+                  type="text"
+                  [(ngModel)]="site.message"
+                  #message="ngModel"
+                  placeholder="This is a friendly reminder to attend..."
+                  class="form-control"
+                  id="message"
+                  name="message"
+                  required
+                />
+                <app-field-error [control]="message"
+                  >Please, write a default SMS reminder to send.</app-field-error
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="card panel-oscuro">
+            <div class="card-header">Admin user information</div>
+            <div class="card-body">
+              @if (showUserHint()) {
+                <div class="alert alert-info alert-dismissible" role="alert">
+                  <button
+                    type="button"
+                    class="btn-close"
+                    (click)="showUserHint.set(false)"
+                    aria-label="Close"
+                  ></button>
+                  Please complete the data for the administrator account
+                </div>
+              }
+              <div class="form-group required">
+                <label for="username">First name</label>
+                <input
+                  type="text"
+                  [(ngModel)]="user.name"
+                  #username="ngModel"
+                  id="username"
+                  name="username"
+                  placeholder="First name"
+                  class="form-control"
+                  required
+                />
+                <app-field-error [control]="username">Please, write a name.</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="userLastname">Last name</label>
+                <input
+                  type="text"
+                  [(ngModel)]="user.lastname"
+                  #userLastname="ngModel"
+                  id="userLastname"
+                  name="userLastname"
+                  placeholder="Last name"
+                  class="form-control"
+                  required
+                />
+                <app-field-error [control]="userLastname">Plase, write a lastname</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="userEmail">Email</label>
+                <input
+                  type="email"
+                  email
+                  [(ngModel)]="user.email"
+                  #userEmail="ngModel"
+                  id="userEmail"
+                  name="userEmail"
+                  placeholder="Email"
+                  class="form-control"
+                  required
+                />
+                <app-field-error [control]="userEmail">That is not a valid email.</app-field-error>
+              </div>
+              <div class="form-group required">
+                <label for="userPhone">Phone</label>
+                <input
+                  type="text"
+                  appIntlTel
+                  [(ngModel)]="user.phone"
+                  #userPhone="ngModel"
+                  id="userPhone"
+                  name="userPhone"
+                  placeholder="Phone"
+                  class="form-control"
+                  required
+                />
+                <app-field-error [control]="userPhone"
+                  >Please, write a phone number.</app-field-error
+                >
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="text-center">
+          @if (siteForm.valid || loading()) {
+            <button class="btn btn-oscuro" [disabled]="loading()">
+              @if (loading()) {
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+              }
+              Save
+            </button>
+          }
+        </div>
+      </form>
+    </div>
+    <div class="col-md-12">
+      <a routerLink="/registrar" class="btn btn-danger"
+        ><i class="fa-solid fa-arrow-left"></i> Back</a
+      >
+    </div>
+  </div>
+</div>

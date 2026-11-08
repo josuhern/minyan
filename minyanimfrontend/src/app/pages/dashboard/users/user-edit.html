@@ -1,0 +1,235 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-users"></i> Edit {{ user()?.name }}</h2>
+    </div>
+  </div>
+  <div class="col-md-12">
+    <app-alerts />
+    @if (user(); as user) {
+      <form
+        class="form-style row"
+        #userForm="ngForm"
+        (ngSubmit)="userForm.valid && update(userForm, user)"
+      >
+        <div class="page-header"><h4>User data</h4></div>
+        <div class="col-md-5">
+          <div class="form-group required">
+            <label for="name">First name</label>
+            <input
+              type="text"
+              [(ngModel)]="user.name"
+              #name="ngModel"
+              id="name"
+              name="name"
+              placeholder="First name"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="name">Please, write a name.</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-7">
+          <div class="form-group required">
+            <label for="lastname">Last name</label>
+            <input
+              type="text"
+              [(ngModel)]="user.lastname"
+              #lastname="ngModel"
+              id="lastname"
+              name="lastname"
+              placeholder="Last name"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="lastname">Please, write a lastname</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="email">Email</label>
+            <input
+              type="email"
+              email
+              [(ngModel)]="user.email"
+              #email="ngModel"
+              id="email"
+              name="email"
+              placeholder="Email"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="email">That is not a valid email.</app-field-error>
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="phone">Phone</label>
+            <input
+              type="text"
+              appIntlTel
+              [(ngModel)]="user.phone"
+              #phone="ngModel"
+              id="phone"
+              name="phone"
+              placeholder="Phone"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="phone">Please, write a phone number.</app-field-error>
+          </div>
+        </div>
+        @if (state.allow() === 'Root') {
+          <div class="col-md-12">
+            <div class="form-group required">
+              <label for="synagogue_id">Synagogue</label>
+              <select
+                [(ngModel)]="user.synagogue_id"
+                id="synagogue_id"
+                name="synagogue_id"
+                class="form-select"
+                required
+              >
+                <option disabled value="">Select a Synagogue</option>
+                @for (x of data.sites(); track x.id) {
+                  <option [value]="x.id">{{ x.name }}</option>
+                }
+              </select>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="form-group required">
+              <label for="user_type_id">User Type</label>
+              <select
+                [(ngModel)]="user.user_type_id"
+                #userType="ngModel"
+                id="user_type_id"
+                name="user_type_id"
+                class="form-select"
+                required
+              >
+                <option disabled value="">Select an User type</option>
+                @for (x of data.userTypes(); track x.id) {
+                  <option [value]="x.id">{{ x.name }}</option>
+                }
+              </select>
+              <app-field-error [control]="userType">Please, select an user type</app-field-error>
+            </div>
+          </div>
+        }
+        @if (state.allow() === 'Admin') {
+          <div class="col-md-6">
+            <div class="form-group required">
+              <label for="user_type_id">User Type</label>
+              @if (user.user_type_name === 'Root') {
+                <input
+                  [value]="user.user_type_name"
+                  id="user_type_id"
+                  name="user_type_id"
+                  class="form-control"
+                  disabled
+                />
+              } @else {
+                <select
+                  [(ngModel)]="user.user_type_id"
+                  #userType="ngModel"
+                  id="user_type_id"
+                  name="user_type_id"
+                  class="form-select"
+                  required
+                >
+                  <option disabled value="">Select an User type</option>
+                  @for (x of data.userTypes(); track x.id) {
+                    @if (x.name !== 'Root') {
+                      <option [value]="x.id">{{ x.name }}</option>
+                    }
+                  }
+                </select>
+                <app-field-error [control]="userType">Please, select an user type</app-field-error>
+              }
+            </div>
+          </div>
+        }
+        <div class="col-md-6">
+          <label for="active">User status</label>
+          <div class="form-group required">
+            <label class="switch">
+              <input
+                type="checkbox"
+                [(ngModel)]="user.active"
+                id="active"
+                name="active"
+                class="form-control"
+              />
+              <div class="slider round"></div>
+            </label>
+          </div>
+        </div>
+        <div class="text-center">
+          @if (userForm.valid) {
+            <button class="btn btn-oscuro">Save</button>
+          }
+        </div>
+      </form>
+      <br />
+      <div class="page-header"><h4>Update password</h4></div>
+      <form
+        class="form-style row"
+        #passwordForm="ngForm"
+        (ngSubmit)="passwordForm.valid && updatePassword(passwordForm, user)"
+      >
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="password">New password</label>
+            <input
+              type="password"
+              [(ngModel)]="password"
+              #passwordCtrl="ngModel"
+              id="password"
+              name="password"
+              placeholder="New password"
+              class="form-control"
+              minlength="6"
+              required
+            />
+            <app-field-error [control]="passwordCtrl"
+              >New password has to be at least 6 characters.</app-field-error
+            >
+          </div>
+        </div>
+        <div class="col-md-6">
+          <div class="form-group required">
+            <label for="password_confirmation">Repeat new password</label>
+            <input
+              type="password"
+              [(ngModel)]="passwordConfirmation"
+              #confirmation="ngModel"
+              [appMatches]="password"
+              id="password_confirmation"
+              name="password_confirmation"
+              placeholder="Repeat new password"
+              class="form-control"
+              required
+            />
+            <app-field-error [control]="confirmation">Password don't mathc</app-field-error>
+          </div>
+        </div>
+        <div class="text-center">
+          @if (passwordForm.valid || loadingPassword()) {
+            <button class="btn btn-oscuro" [disabled]="loadingPassword()">
+              @if (loadingPassword()) {
+                <i class="fa-solid fa-circle-notch fa-spin"></i>
+              }
+              Update password
+            </button>
+          }
+        </div>
+      </form>
+    }
+  </div>
+  <div class="col-md-12">
+    <a routerLink="/dashboard/usuariosLista" class="btn btn-danger"
+      ><i class="fa-solid fa-arrow-left"></i> Back</a
+    >
+  </div>
+</div>

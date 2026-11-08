@@ -1,0 +1,54 @@
+<div class="container">
+  <div class="row">
+    <div class="col-10 offset-1 col-md-6 offset-md-3 margintop">
+      <div class="text-center">
+        <img src="assets/images/logo.png" class="logo" alt="Minyanim" />
+      </div>
+      <form
+        class="form-style"
+        #loginForm="ngForm"
+        (ngSubmit)="loginForm.valid && signIn(loginForm)"
+      >
+        <app-alerts />
+        <div class="form-group">
+          <label for="correo">Email</label>
+          <input
+            type="email"
+            email
+            [(ngModel)]="email"
+            #correo="ngModel"
+            id="correo"
+            name="correo"
+            placeholder="Email"
+            class="form-control"
+            required
+          />
+          <app-field-error [control]="correo">Invalid entry.</app-field-error>
+        </div>
+        <div class="form-group">
+          <label for="contra">Password</label>
+          <input
+            type="password"
+            [(ngModel)]="password"
+            #contra="ngModel"
+            id="contra"
+            name="contra"
+            placeholder="Password"
+            class="form-control"
+            minlength="6"
+            required
+          />
+          <app-field-error [control]="contra">Invalid entry</app-field-error>
+        </div>
+
+        <br />
+        <button type="submit" class="btn btn-lg btn-block btn-oscuro" [disabled]="!loginForm.valid">
+          Sign in</button
+        ><br />
+        <a class="btn btn-lg btn-block btn-claro" routerLink="/registrar"> Create account</a>
+        <a class="btn btn-lg btn-block btn-claro" routerLink="/forgotPassword">Forgot password</a
+        ><br />
+      </form>
+    </div>
+  </div>
+</div>

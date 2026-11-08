@@ -1,12 +1,10 @@
 class SynagoguesController < ApplicationController
-  before_action :set_synagogue, only: [:show, :update, :destroy]
-  skip_before_action :authenticate_request, only: [:index, :show, :create]
+  skip_before_action :authenticate_request, only: [ :index, :show, :create ]
+  before_action :set_synagogue, only: [ :show, :update, :destroy ]
 
   # GET /synagogues
   def index
-    @synagogues = Synagogue.all
-
-    render json: @synagogues
+    render json: Synagogue.all
   end
 
   # GET /synagogues/1
@@ -21,7 +19,7 @@ class SynagoguesController < ApplicationController
     if @synagogue.save
       render json: @synagogue, status: :created, location: @synagogue
     else
-      render json: @synagogue.errors, status: :unprocessable_entity
+      render json: @synagogue.errors, status: :unprocessable_content
     end
   end
 
@@ -30,23 +28,21 @@ class SynagoguesController < ApplicationController
     if @synagogue.update(synagogue_params)
       render json: @synagogue
     else
-      render json: @synagogue.errors, status: :unprocessable_entity
+      render json: @synagogue.errors, status: :unprocessable_content
     end
   end
 
   # DELETE /synagogues/1
   def destroy
-    @synagogue.destroy
+    @synagogue.destroy!
   end
 
   private
-    # Use callbacks to share common setup or constraints between actions.
     def set_synagogue
-      @synagogue = Synagogue.find(params[:id])
+      @synagogue = Synagogue.find(params.expect(:id))
     end
 
-    # Only allow a trusted parameter "white list" through.
     def synagogue_params
-      params.require(:synagogue).permit(:name, :address, :phone, :message)
+      params.expect(synagogue: [ :name, :address, :phone, :message ])
     end
 end

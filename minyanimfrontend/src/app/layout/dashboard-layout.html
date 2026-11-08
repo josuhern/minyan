@@ -1,0 +1,40 @@
+<div class="sidebar" id="mySidebar" [style.width]="state.navOpen() ? '155px' : '0'">
+  <div class="dashboard-sidebar">
+    <div
+      id="menu2"
+      class="menu"
+      (click)="closeNav()"
+      [style.display]="state.navOpen() ? 'block' : 'none'"
+    >
+      <div class="changebar1"></div>
+      <div class="changebar2"></div>
+      <div class="changebar3"></div>
+    </div>
+    <ul>
+      @for (item of state.menu(); track item.url) {
+        <li
+          [class]="item.class"
+          (click)="closeNav()"
+          [routerLink]="item.url"
+          routerLinkActive="sideactive"
+        >
+          <i [class]="item.icon"></i> {{ item.name }}
+        </li>
+      }
+      <li (click)="logout()"><i class="fa-solid fa-fw fa-right-from-bracket"></i> Log Out</li>
+    </ul>
+  </div>
+</div>
+<div id="main" [style.marginLeft]="state.navOpen() ? '155px' : '0'">
+  <router-outlet />
+</div>
+<div
+  id="menu1"
+  class="menu"
+  (click)="openNav()"
+  [style.display]="state.navOpen() ? 'none' : 'block'"
+>
+  <div class="bar1"></div>
+  <div class="bar2"></div>
+  <div class="bar3"></div>
+</div>

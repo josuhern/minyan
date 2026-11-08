@@ -1,7 +1,0 @@
-rails new planetEnglish --api
-rails g scaffold Synagogue name address phone
-rails g scaffold UserType name
-rails g scaffold User name lastname email phone address password_digest
-rails g scaffold DepotFile path_file file_name
-rails g scaffold Pray date hour complete special
-rails g scaffold Minyan name

@@ -1,0 +1,119 @@
+<div class="row">
+  <div class="col-md-12">
+    <div class="page-header text-center">
+      <h2><i class="fa-solid fa-clock"></i> Schedule</h2>
+    </div>
+  </div>
+  <div class="col-md-2">
+    @if (state.canDownload()) {
+      <button type="button" class="btn btn-default" (click)="download()">
+        <i class="fa-solid fa-download">&nbsp;</i>Download CSV
+      </button>
+    }
+  </div>
+  <div class="col-md-2 offset-md-6">
+    @if (state.permissions()?.write) {
+      <a routerLink="/dashboard/controlsPray" class="btn btn-oscuro btn-block">See List</a>
+    }
+  </div>
+  <div class="col-md-2">
+    @if (state.permissions()?.write) {
+      <a routerLink="/dashboard/addPray" class="btn btn-oscuro btn-block">New Appointment</a>
+    }
+  </div>
+  <div class="col-md-12 text-center">
+    <h3>
+      {{ viewDate() | date: 'EEEE, MMMM d, y' }}<br /><small>{{
+        viewDate() | date: 'HH:mma'
+      }}</small>
+    </h3>
+  </div>
+  <div class="col-md-12">
+    <div class="btn-group me-1">
+      <button
+        class="btn btn-oscuro"
+        mwlCalendarPreviousView
+        [view]="view()"
+        [viewDate]="viewDate()"
+        (viewDateChange)="viewDate.set($event)"
+      >
+        Previous
+      </button>
+      <button
+        class="btn btn-default"
+        mwlCalendarToday
+        [viewDate]="viewDate()"
+        (viewDateChange)="viewDate.set($event)"
+      >
+        Today
+      </button>
+      <button
+        class="btn btn-oscuro"
+        mwlCalendarNextView
+        [view]="view()"
+        [viewDate]="viewDate()"
+        (viewDateChange)="viewDate.set($event)"
+      >
+        Next
+      </button>
+    </div>
+    <div class="btn-group">
+      <button
+        class="btn btn-oscuro"
+        [class.active]="view() === CalendarView.Month"
+        (click)="view.set(CalendarView.Month)"
+      >
+        Month
+      </button>
+      <button
+        class="btn btn-oscuro"
+        [class.active]="view() === CalendarView.Week"
+        (click)="view.set(CalendarView.Week)"
+      >
+        Week
+      </button>
+      <button
+        class="btn btn-oscuro"
+        [class.active]="view() === CalendarView.Day"
+        (click)="view.set(CalendarView.Day)"
+      >
+        Day
+      </button>
+    </div>
+  </div>
+
+  <div class="col-md-12 mt-3">
+    @switch (view()) {
+      @case (CalendarView.Month) {
+        <mwl-calendar-month-view
+          [viewDate]="viewDate()"
+          [events]="events()"
+          [activeDayIsOpen]="true"
+          (eventClicked)="open($event.event)"
+        />
+      }
+      @case (CalendarView.Week) {
+        <mwl-calendar-week-view
+          [viewDate]="viewDate()"
+          [events]="events()"
+          [dayStartHour]="6"
+          [dayEndHour]="22"
+          [dayEndMinute]="59"
+          [hourSegments]="2"
+          (eventClicked)="open($event.event)"
+        />
+      }
+      @case (CalendarView.Day) {
+        <mwl-calendar-day-view
+          [viewDate]="viewDate()"
+          [events]="events()"
+          [dayStartHour]="6"
+          [dayEndHour]="22"
+          [dayEndMinute]="59"
+          [hourSegments]="2"
+          (eventClicked)="open($event.event)"
+        />
+      }
+    }
+  </div>
+</div>

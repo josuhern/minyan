@@ -1,21 +1,21 @@
 class PraysController < ApplicationController
-  before_action :set_pray, only: [:show, :update, :destroy]
-  before_action :set_parys_by_synagogue, only: [:praysBySynagogue]
-  before_action :set_today_prays, only: [:todayPrays]
+  before_action :set_pray, only: [ :show, :update, :destroy ]
 
   # GET /prays
   def index
-    @prays = Pray.all
-
-    render json: @prays
+    render json: Pray.all
   end
 
-  def todayPrays
-    render json: @prays
+  # GET /praysBySynagogue?synagogue_id=
+  def prays_by_synagogue
+    render json: prays_with_synagogue_name.where(synagogue_id: params[:synagogue_id])
   end
 
-  def praysBySynagogue
-    render json: @prays
+  # GET /todayPrays?synagogue_id=&timezome=<IANA zone>
+  # "Today" is the current day in the caller's time zone (the param name is part of the API).
+  def today_prays
+    now = Time.now.in_time_zone(params[:timezome])
+    render json: prays_with_synagogue_name.where(synagogue_id: params[:synagogue_id], date: now.all_day)
   end
 
   # GET /prays/1
@@ -30,7 +30,7 @@ class PraysController < ApplicationController
     if @pray.save
       render json: @pray, status: :created, location: @pray
     else
-      render json: @pray.errors, status: :unprocessable_entity
+      render json: @pray.errors, status: :unprocessable_content
     end
   end
 
@@ -39,42 +39,25 @@ class PraysController < ApplicationController
     if @pray.update(pray_params)
       render json: @pray
     else
-      render json: @pray.errors, status: :unprocessable_entity
+      render json: @pray.errors, status: :unprocessable_content
     end
   end
 
   # DELETE /prays/1
   def destroy
-    @pray.destroy
+    @pray.destroy!
   end
 
   private
-    # Use callbacks to share common setup or constraints between actions.
     def set_pray
-      @pray = Pray.find(params[:id])
+      @pray = Pray.find(params.expect(:id))
     end
 
-    # Only allow a trusted parameter "white list" through.
     def pray_params
-      params.require(:pray).permit(:synagogue_id, :name, :description, :special, :date)
+      params.expect(pray: [ :synagogue_id, :name, :description, :special, :date ])
     end
 
-    def set_parys_by_synagogue
-      columns = <<-SQL
-        prays.*,
-        synagogues.name synagogue_name
-      SQL
-
-      @prays = Pray.select(columns).where(synagogue_id: params[:synagogue_id]).joins(:synagogue)
-    end
-
-    def set_today_prays
-      tzone = params[:timezome]
-      columns = <<-SQL
-        prays.*,
-        synagogues.name synagogue_name
-      SQL
-
-      @prays = Pray.select(columns).where(synagogue_id: params[:synagogue_id], date: (Time.now.in_time_zone(tzone).beginning_of_day..Time.now.in_time_zone(tzone).end_of_day)).joins(:synagogue)
+    def prays_with_synagogue_name
+      Pray.joins(:synagogue).select("prays.*, synagogues.name AS synagogue_name")
     end
 end
