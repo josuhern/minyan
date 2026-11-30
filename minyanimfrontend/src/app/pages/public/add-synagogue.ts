@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Alerts, SOMETHING_WENT_WRONG } from '../../core/alerts';
@@ -15,7 +15,7 @@ import { IntlTelInputDirective } from '../../shared/intl-tel-input.directive';
   imports: [FormsModule, RouterLink, AlertsList, FieldError, IntlTelInputDirective],
   templateUrl: './add-synagogue.html',
 })
-export class AddSynagogue implements OnInit {
+export class AddSynagogue {
   private readonly api = inject(Api);
   private readonly alerts = inject(Alerts);
   private readonly router = inject(Router);
@@ -25,13 +25,6 @@ export class AddSynagogue implements OnInit {
   protected readonly loading = signal(false);
   protected readonly showSynagogueHint = signal(true);
   protected readonly showUserHint = signal(true);
-
-  ngOnInit(): void {
-    this.api.adminUserType().subscribe({
-      next: (type) => (this.user.user_type_id = type?.id),
-      error: (error) => this.fail(error),
-    });
-  }
 
   protected save(form: NgForm): void {
     this.loading.set(true);
@@ -43,32 +36,23 @@ export class AddSynagogue implements OnInit {
           this.loading.set(false);
           return;
         }
-        this.api.createSynagogue(this.site).subscribe({
-          next: (site) => {
-            this.user.synagogue_id = site.id;
-            this.api.createUser(this.user).subscribe({
-              next: () => {
-                form.form.markAsPristine();
-                this.loading.set(false);
-                this.alerts.add(
-                  'success',
-                  'Success! Synagogue and admin user added, your password has been seed to your email',
-                );
-                void this.router.navigateByUrl('/login');
-              },
-              error: (error) => {
-                this.loading.set(false);
-                this.alerts.add(
-                  'danger',
-                  isConflict(error) ? 'Please, try a diferent email.' : SOMETHING_WENT_WRONG,
-                );
-                console.info(error);
-              },
-            });
+        this.api.registerSynagogue(this.site, this.user).subscribe({
+          next: () => {
+            form.form.markAsPristine();
+            this.loading.set(false);
+            this.alerts.add(
+              'success',
+              'Success! Synagogue and admin user added, your password has been seed to your email',
+            );
+            void this.router.navigateByUrl('/login');
           },
           error: (error) => {
             this.loading.set(false);
-            this.fail(error);
+            this.alerts.add(
+              'danger',
+              isConflict(error) ? 'Please, try a diferent email.' : SOMETHING_WENT_WRONG,
+            );
+            console.info(error);
           },
         });
       },

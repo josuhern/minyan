@@ -38,6 +38,54 @@ class PraysTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "members read their synagogue's prays but cannot create, change or delete them" do
+    member = auth_headers(users(:member))
+
+    get "/prays/#{prays(:shacharit).id}", headers: member
+    assert_response :success
+
+    post "/prays", params: { pray: { synagogue_id: synagogues(:beth_shalom).id, name: "Mine", date: "2031-02-01T10:00:00Z" } },
+                   headers: member, as: :json
+    assert_response :forbidden
+
+    put "/prays/#{prays(:shacharit).id}", params: { name: "Changed" }, headers: member, as: :json
+    assert_response :forbidden
+
+    delete "/prays/#{prays(:shacharit).id}", headers: member
+    assert_response :forbidden
+    assert_equal "Shacharit", prays(:shacharit).reload.name
+  end
+
+  test "another synagogue's prays are off limits, even for an Admin" do
+    get "/praysBySynagogue", params: { synagogue_id: synagogues(:island).id }, headers: @headers
+    assert_response :forbidden
+
+    get "/todayPrays", params: { synagogue_id: synagogues(:island).id, timezome: "UTC" }, headers: @headers
+    assert_response :forbidden
+
+    get "/prays/#{prays(:island_maariv).id}", headers: @headers
+    assert_response :forbidden
+
+    post "/prays", params: { pray: { synagogue_id: synagogues(:island).id, name: "Theirs", date: "2031-02-01T10:00:00Z" } },
+                   headers: @headers, as: :json
+    assert_response :forbidden
+
+    put "/prays/#{prays(:shacharit).id}", params: { synagogue_id: synagogues(:island).id }, headers: @headers, as: :json
+    assert_response :forbidden
+    assert_equal synagogues(:beth_shalom).id, prays(:shacharit).reload.synagogue_id
+
+    delete "/prays/#{prays(:island_maariv).id}", headers: @headers
+    assert_response :forbidden
+  end
+
+  test "index lists the own synagogue's prays, and every pray for Root" do
+    get "/prays", headers: @headers
+    assert_equal [ "Shacharit" ], json.map { it["name"] }
+
+    get "/prays", headers: auth_headers(users(:root))
+    assert_equal Pray.count, json.size
+  end
+
   test "update and destroy" do
     put "/prays/#{prays(:shacharit).id}", params: { name: "Early Shacharit", date: "2031-01-15T13:00:00.000Z" }, headers: @headers, as: :json
     assert_response :success

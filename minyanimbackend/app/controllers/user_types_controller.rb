@@ -1,6 +1,7 @@
 class UserTypesController < ApplicationController
   skip_before_action :authenticate_request, only: [ :default_user_type, :admin_user_type ]
   before_action :set_user_type, only: [ :show, :update, :destroy ]
+  before_action :require_root, only: [ :create, :update, :destroy ]
 
   # GET /user_types
   def index
@@ -12,14 +13,14 @@ class UserTypesController < ApplicationController
     render json: @user_type
   end
 
-  # GET /defaultUserType — the type given to self-registered members.
+  # GET /defaultUserType
   def default_user_type
-    render json: UserType.find_by(name: "User")
+    render json: UserType.find_by(name: UserType::USER)
   end
 
-  # GET /adminUserType — the type given to a synagogue's registering administrator.
+  # GET /adminUserType
   def admin_user_type
-    render json: UserType.find_by(name: "Admin")
+    render json: UserType.find_by(name: UserType::ADMIN)
   end
 
   # POST /user_types

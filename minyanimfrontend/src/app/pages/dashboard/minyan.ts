@@ -108,7 +108,7 @@ export class MinyanPage implements OnInit {
 
   /** Texts every active member the synagogue's reminder (mobile app only). */
   protected sendReminder(): void {
-    this.api.activeUsers(this.token.user_id).subscribe({
+    this.api.activeUsers().subscribe({
       next: (users) => {
         try {
           const sent = sendIosSms(joinPhoneNumbers(users), this.user()?.synagogue_message);

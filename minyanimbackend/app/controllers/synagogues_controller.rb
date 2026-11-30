@@ -1,6 +1,7 @@
 class SynagoguesController < ApplicationController
-  skip_before_action :authenticate_request, only: [ :index, :show, :create ]
+  skip_before_action :authenticate_request, only: [ :index, :show, :register ]
   before_action :set_synagogue, only: [ :show, :update, :destroy ]
+  before_action :require_root, only: [ :create, :destroy ]
 
   # GET /synagogues
   def index
@@ -10,6 +11,23 @@ class SynagoguesController < ApplicationController
   # GET /synagogues/1
   def show
     render json: @synagogue
+  end
+
+  # POST /registerSynagogue — public: creates a synagogue together with its Admin account.
+  def register
+    synagogue = Synagogue.new(synagogue_params)
+    admin = User.new(params.expect(user: UsersController::PROFILE_FIELDS))
+    admin.assign_attributes(synagogue: synagogue, user_type: UserType.find_by(name: UserType::ADMIN),
+                            password: User::DEFAULT_PASSWORD, active: true)
+
+    Synagogue.transaction do
+      synagogue.save!
+      admin.save!
+    end
+    ExampleMailer.sample_email(admin).deliver_now
+    render json: synagogue, status: :created, location: synagogue
+  rescue ActiveRecord::RecordInvalid => e
+    render json: e.record.errors, status: :unprocessable_content
   end
 
   # POST /synagogues
@@ -25,6 +43,8 @@ class SynagoguesController < ApplicationController
 
   # PATCH/PUT /synagogues/1
   def update
+    authorize! current_user.manages_synagogue?(@synagogue.id)
+
     if @synagogue.update(synagogue_params)
       render json: @synagogue
     else

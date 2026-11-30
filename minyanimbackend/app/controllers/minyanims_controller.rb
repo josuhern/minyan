@@ -1,4 +1,5 @@
 class MinyanimsController < ApplicationController
+  before_action :require_root, only: :index
   before_action :set_minyanim, only: [ :show, :update, :destroy ]
 
   # GET /minyanims
@@ -6,11 +7,14 @@ class MinyanimsController < ApplicationController
     render json: Minyanim.all
   end
 
-  # GET /getAttendance?pray_id= — every answer for a pray, with the member's name.
+  # GET /getAttendance — answers for a pray of the caller's synagogue, with each member's name.
   def attendance
+    pray = Pray.find(params[:pray_id])
+    authorize! current_user.member_of?(pray.synagogue_id)
+
     render json: Minyanim.joins(:user)
                          .select("minyanims.*, users.name AS user_name, users.lastname AS user_lastname")
-                         .where(pray_id: params[:pray_id])
+                         .where(pray_id: pray.id)
   end
 
   # GET /minyanims/1
@@ -18,12 +22,13 @@ class MinyanimsController < ApplicationController
     render json: @minyanim
   end
 
-  # POST /minyanims
-  # A user has one answer per pray: answering again updates the existing record (200),
-  # the first answer creates it (201).
+  # POST /minyanims — records the caller's own answer; a second answer for the same pray updates the first.
   def create
-    existing = Minyanim.find_by(user_id: minyanim_params[:user_id], pray_id: minyanim_params[:pray_id])
+    authorize! minyanim_params[:user_id] == current_user.id
+    pray = Pray.find_by(id: minyanim_params[:pray_id])
+    authorize! pray.nil? || current_user.member_of?(pray.synagogue_id)
 
+    existing = Minyanim.find_by(user_id: current_user.id, pray_id: minyanim_params[:pray_id])
     if existing
       if existing.update(minyanim_params)
         render json: existing
@@ -41,9 +46,9 @@ class MinyanimsController < ApplicationController
     end
   end
 
-  # PATCH/PUT /minyanims/1
+  # PATCH/PUT /minyanims/1 — only the answer itself can change.
   def update
-    if @minyanim.update(minyanim_params)
+    if @minyanim.update(minyanim_params.slice(:status))
       render json: @minyanim
     else
       render json: @minyanim.errors, status: :unprocessable_content
@@ -56,8 +61,10 @@ class MinyanimsController < ApplicationController
   end
 
   private
+    # Answers belong to the user who gave them.
     def set_minyanim
       @minyanim = Minyanim.find(params.expect(:id))
+      authorize! current_user.root? || @minyanim.user_id == current_user.id
     end
 
     def minyanim_params

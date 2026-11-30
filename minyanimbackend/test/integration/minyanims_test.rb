@@ -30,16 +30,56 @@ class MinyanimsTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Ana", "Levi", 3 ], [ "Ben", "Cohen", 1 ] ], rows
   end
 
-  test "show, update and destroy" do
+  test "members answer only for themselves and only for prays of their synagogue" do
+    post "/minyanims", params: { minyanim: { user_id: users(:admin).id, pray_id: prays(:shacharit).id, status: 3 } },
+                       headers: @headers, as: :json
+    assert_response :forbidden
+    assert_equal 1, minyanims(:admin_attends_shacharit).reload.status
+
+    post "/minyanims", params: { minyanim: { user_id: users(:member).id, pray_id: prays(:island_maariv).id, status: 1 } },
+                       headers: @headers, as: :json
+    assert_response :forbidden
+  end
+
+  test "attendance of another synagogue's pray is forbidden" do
+    get "/getAttendance", params: { pray_id: prays(:island_maariv).id }, headers: @headers
+
+    assert_response :forbidden
+  end
+
+  test "the owner can show, update and destroy their answer" do
+    record = minyanims(:admin_attends_shacharit)
+    headers = auth_headers(users(:admin))
+
+    get "/minyanims/#{record.id}", headers: headers
+    assert_equal 1, json["status"]
+
+    put "/minyanims/#{record.id}", params: { minyanim: { status: 3, user_id: users(:member).id } }, headers: headers, as: :json
+    assert_equal [ 3, users(:admin).id ], record.reload.values_at(:status, :user_id)
+
+    delete "/minyanims/#{record.id}", headers: headers
+    assert_response :no_content
+  end
+
+  test "someone else's answer cannot be read, changed or deleted" do
     record = minyanims(:admin_attends_shacharit)
 
     get "/minyanims/#{record.id}", headers: @headers
-    assert_equal 1, json["status"]
+    assert_response :forbidden
 
     put "/minyanims/#{record.id}", params: { minyanim: { status: 3 } }, headers: @headers, as: :json
-    assert_equal 3, record.reload.status
+    assert_response :forbidden
 
     delete "/minyanims/#{record.id}", headers: @headers
-    assert_response :no_content
+    assert_response :forbidden
+    assert_equal 1, record.reload.status
+  end
+
+  test "only Root lists every answer" do
+    get "/minyanims", headers: @headers
+    assert_response :forbidden
+
+    get "/minyanims", headers: auth_headers(users(:root))
+    assert_response :success
   end
 end

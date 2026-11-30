@@ -34,7 +34,16 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     headers = auth_headers(users(:member))
     users(:member).destroy!
 
-    get "/users", headers: headers
+    get "/user_types", headers: headers
+
+    assert_response :unauthorized
+  end
+
+  test "a token is rejected once its user is deactivated" do
+    headers = auth_headers(users(:member))
+    users(:member).update!(active: false)
+
+    get "/user_types", headers: headers
 
     assert_response :unauthorized
   end

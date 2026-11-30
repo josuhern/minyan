@@ -36,8 +36,9 @@ export class Api {
   defaultUserType() {
     return this.get<UserType | null>('/defaultUserType');
   }
-  adminUserType() {
-    return this.get<UserType | null>('/adminUserType');
+  /** Creates a synagogue together with its administrator account. */
+  registerSynagogue(synagogue: Draft<Synagogue>, user: Draft<User>) {
+    return this.post<Synagogue>('/registerSynagogue', { synagogue, user });
   }
 
   // Synagogues
@@ -71,11 +72,13 @@ export class Api {
   deleteUser(id: string) {
     return this.delete(`/users/${id}`);
   }
-  usersByUser(userId: string) {
-    return this.get<User[]>('/usersByUser', { user_id: userId });
+  /** Users the signed-in user manages: everyone for Root, the own synagogue for Admins. */
+  usersByUser() {
+    return this.get<User[]>('/usersByUser');
   }
-  activeUsers(userId: string) {
-    return this.get<User[]>('/activeUsers', { user_id: userId });
+  /** Active members of the signed-in user's synagogue. */
+  activeUsers() {
+    return this.get<User[]>('/activeUsers');
   }
   updatePassword(id: string, newpassword: string) {
     return this.post<User>('/updatePassword', { id, newpassword });

@@ -28,7 +28,6 @@ export interface User {
   active: boolean;
   user_type_id: string;
   synagogue_id: string;
-  password_digest?: string;
   created_at?: string;
   updated_at?: string;
   // Joined columns on list/show endpoints.

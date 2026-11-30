@@ -2,7 +2,6 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { Alerts, SOMETHING_WENT_WRONG } from '../../core/alerts';
 import { Api } from '../../core/api';
-import { Auth } from '../../core/auth';
 import { User } from '../../core/models';
 import { AlertsList } from '../../shared/alerts';
 import { joinPhoneNumbers, sendIosSms } from '../../shared/sms';
@@ -15,7 +14,6 @@ import { joinPhoneNumbers, sendIosSms } from '../../shared/sms';
 })
 export class SendSms implements OnInit {
   private readonly api = inject(Api);
-  private readonly auth = inject(Auth);
   private readonly alerts = inject(Alerts);
 
   protected readonly users = signal<User[]>([]);
@@ -24,7 +22,7 @@ export class SendSms implements OnInit {
   protected message = '';
 
   ngOnInit(): void {
-    this.api.activeUsers(this.auth.payload().user_id).subscribe({
+    this.api.activeUsers().subscribe({
       next: (users) => {
         this.users.set(users);
         this.selected.set(new Set(users.map((u) => u.id)));
