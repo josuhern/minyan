@@ -36,4 +36,5 @@ All secrets come from environment variables:
 | `APP_HOST` | Host used in email links (default `minyanim.herokuapp.com`) |
 | `RAILS_FORCE_SSL` | `true` (default) redirects to HTTPS. Set `false` only for a plain-HTTP deployment. |
 
-Uploaded files are written to `files/` under the app root; mount persistent storage there.
+Files uploaded through the earlier file endpoints live in `files/` under the app root. The
+endpoints are gone, but keep that folder on persistent storage so the files are not lost.
