@@ -9,9 +9,9 @@ What the working agreement needs to know about this project. The skills in `.cla
 - Decisions by date: `planning/decisions.md`. A later decision wins over an earlier one and over any spec written before it.
 - Record of what was built: `planning/built-milestones.md`.
 - Ideas outside the plan: `planning/backlog.md`.
-- Vocabulary: the "What it does" and "Roles" sections of `README.md`. There is no glossary file yet; the first preparation pass that settles a term creates `GLOSSARY.md`.
+- Vocabulary: `GLOSSARY.md`. What the product is and what each release contains: `docs/01-product-brief.md`, `docs/02-scope-by-release.md`. What exists today: `docs/03-data-model.md`, `docs/04-user-flows.md`, `docs/05-screen-map.md`.
 - Model of a prepared spec: none exists in this repository yet. Use the form the prepare-milestone skill lists in its step 5; the first prepared milestone becomes the model and is named here.
-- Never built unattended: Milestone 5 (it needs Android Studio and Xcode), and any milestone that needs a new dependency, a change to the production image (`Dockerfile`), or a migration that alters or drops existing columns, unless its spec records that as approved by the maintainer.
+- Never built unattended: a milestone whose row in the build order says "with the maintainer"; any work inside `minyanimandroid/` or `minyanimios/` (it needs Android Studio or Xcode); any milestone that needs a new external account (Firebase, Apple Developer, Google Play, Stripe, an SMS provider); and any milestone that needs a new dependency, a change to the production image (`Dockerfile`), or a migration that alters or drops existing columns, unless its spec records that as approved by the maintainer.
 
 ## Rules
 
@@ -23,7 +23,8 @@ Read `CLAUDE.md` before changing anything. It holds the layout, the commands, an
 - **Conventions** in `CLAUDE.md`: an integration test for every route and every refusal, the web app changed in the same milestone as the route it calls, an end-to-end test for every flow a user can see.
 - **Permission rules**: work out, in a table, what each new or changed route allows for nobody, User, Admin of the same synagogue, Admin of another synagogue, and Root. A cell the spec leaves empty is a mistake in the spec.
 - **Existing data**: production has real users. State what happens to rows that exist today (accounts, tokens already issued, sessions open in a browser) when the milestone is deployed.
-- **Decisions**: a spec that contradicts a later decision loses.
+- **Decisions and glossary**: a spec that contradicts a later decision loses, and a spec uses the glossary's terms.
+- **Every surface**: from Release 2 on, a capability exists in the API, the web app, and both native apps. State which of the four the milestone changes, and for each one it leaves out, when it follows.
 
 ## Design check (preparation pass)
 
@@ -42,6 +43,7 @@ State in the spec which of these the milestone touches and how:
 - The password hash never appears in a response. Parameters go through `params.expect`.
 - Tests are part of the milestone: an integration test in `minyanimbackend/test/integration/` for every new or changed route, covering each refusal (no token, another role, another synagogue); a Vitest test for new logic in `core/` or `shared/`; a Playwright test in `minyanimfrontend/e2e/` for every new flow a user can see.
 - Migrations are append-only and keep existing data.
+- The pages under `docs/` that describe what exists (`03-data-model`, `04-user-flows`, `05-screen-map`) are updated in the pull request that changes a table, a flow, or a screen, and `GLOSSARY.md` in the one that introduces or changes a term.
 - Size of one pull request: about 800 changed lines excluding tests. Above that, deliver a coherent slice.
 
 ## Verification

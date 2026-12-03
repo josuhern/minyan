@@ -2,6 +2,8 @@
 
 Status: Pending. Not prepared.
 
+Release: 1.
+
 ## Goal
 
 Nobody has a password they did not choose, and a session expires and can be ended.

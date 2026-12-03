@@ -2,7 +2,7 @@
 
 ## What we are building
 
-One JSON API that the web app, the Android app, and the iOS app consume through the same contract. Read "What we are building" at the top of `PLAN.md` before deciding scope. `PLAN.md` is the index of the plan and the order of milestones; the spec of each pending milestone is one file in `planning/milestones/`, and `planning/backlog.md` holds only ideas outside the plan.
+An app that makes sure a synagogue has a minyan at each service, as native Android and iOS apps and a web app on one API with one contract, paid by subscription. Read "What we are building" at the top of `PLAN.md` before deciding scope. `PLAN.md` is the index of the plan and the order of milestones; the spec of each pending milestone is one file in `planning/milestones/`, and `planning/backlog.md` holds only ideas outside the plan.
 
 A milestone is delivered by the working agreement: `/prepare-milestone` settles the spec with the maintainer, and `/next-milestone` has one agent build it, others review it and try to break it, and a third fix what they find (`.claude/agents/`). What those skills need to know about this project is in `.claude/project.md`.
 
@@ -18,9 +18,12 @@ A milestone is delivered by the working agreement: `/prepare-milestone` settles 
 
 ## Where things are written
 
+- `GLOSSARY.md` — the project's vocabulary. Use its terms in specs, user-facing text, commit messages, and pull requests; read it before naming a table, route, or screen, and update it in the pull request that introduces or changes a term.
+- `docs/01-product-brief.md`, `docs/02-scope-by-release.md` — what the product is and what each release contains.
+- `docs/03-data-model.md`, `docs/04-user-flows.md`, `docs/05-screen-map.md` — what exists today. Update them when a table, a flow, or a screen changes.
 - `planning/decisions.md` — product decisions by date. A later decision wins over an earlier one and over any milestone spec written before it.
 - `planning/built-milestones.md` — what was built; a milestone is added when it is done.
-- `README.md` ("What it does", "Roles") and `DEVELOPMENT.md` — what exists today. Update them when behavior, roles, or commands change.
+- `README.md` and `DEVELOPMENT.md` — the summary for a newcomer and every command. Update them when behavior, roles, or commands change.
 
 ## How to verify a change
 
