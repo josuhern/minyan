@@ -8,8 +8,8 @@ task_docker.txt
 *.prompt.md
 .github/copilot-instructions.md
 .github/instructions/
-.claude/
-CLAUDE.md
+.claude/worktrees/
+.claude/settings.local.json
 CLAUDE.local.md
 AGENTS.md
 GEMINI.md
@@ -27,3 +27,5 @@ GEMINI.md
 xcuserdata/
 *.xcuserstate
 DerivedData/
+ccr-ca.crt
+*.ccr
