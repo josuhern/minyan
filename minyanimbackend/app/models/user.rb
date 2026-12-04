@@ -20,7 +20,8 @@ class User < ApplicationRecord
   # Deactivating a member ends their sessions at once.
   after_update -> { sessions.delete_all }, if: -> { saved_change_to_active? && !active }
 
-  # A password link dies when the password changes (the salt changes) or a newer link is sent.
+  # A password link dies when the password changes (the salt changes), a newer link is sent, or the
+  # email changes (a link mailed to a mistyped address must not open the corrected account).
   generates_token_for :invitation, expires_in: INVITATION_EXPIRES_IN do
     password_link_state
   end
@@ -82,7 +83,7 @@ class User < ApplicationRecord
 
   private
     def password_link_state
-      [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6) ]
+      [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6), Digest::SHA256.hexdigest(email.to_s).first(16) ]
     end
 
     def password_is_not_guessable

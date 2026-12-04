@@ -103,6 +103,27 @@ class PasswordsTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "changing a member's email cancels the links already mailed to the old address" do
+    post "/users", params: { user: { name: "Wes", lastname: "Ray", email: "wrong@example.com", phone: "+12065550109",
+                                     synagogue_id: synagogues(:beth_shalom).id, user_type_id: user_types(:user).id } },
+                   headers: auth_headers(users(:admin)), as: :json
+    assert_response :no_content
+    invitation = mailed_password_link_token
+    invited = User.find_by!(email: "wrong@example.com")
+
+    put "/users/#{invited.id}", params: { user: { email: "right@example.com" } }, headers: auth_headers(users(:admin)), as: :json
+    assert_response :success
+
+    set_password(invitation)
+    assert_link_refused
+    assert invited.reload.invited?
+
+    post "/users/#{invited.id}/password_link", headers: auth_headers(users(:admin))
+    assert_equal [ "right@example.com" ], ActionMailer::Base.deliveries.last.to
+    set_password(mailed_password_link_token)
+    assert_response :no_content
+  end
+
   test "a reset link is refused after 2 hours" do
     forgot_password("ana@example.com")
     token = mailed_password_link_token
