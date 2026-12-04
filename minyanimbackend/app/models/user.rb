@@ -24,7 +24,8 @@ class User < ApplicationRecord
   validates :email, presence: true, if: :email_checked?
   validates :email, format: { with: EMAIL_FORMAT }, if: -> { email_checked? && errors[:email].none? }
   validates :email, uniqueness: { case_sensitive: false }, if: -> { email_checked? && errors[:email].none? }
-  validates :password, length: { minimum: 8, maximum: 72 }, allow_nil: true
+  # The maximum is bcrypt's, 72 bytes, which has_secure_password checks (config/locales/en.yml has its message).
+  validates :password, length: { minimum: 8 }, allow_nil: true
   validate :password_is_not_guessable
 
   # Deactivating a member ends their sessions at once.

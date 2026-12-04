@@ -166,6 +166,19 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_no_emails
   end
 
+  test "a password longer than 72 bytes is refused with one message, whatever its characters" do
+    too_long = [ "is too long (maximum is 72 bytes; an accented or non-Latin character takes 2 to 4)" ]
+    [ "a" * 73, "א" * 37, "😀" * 19 ].each do |password|
+      post "/users", params: { user: REGISTRATION.merge(password: password, synagogue_id: synagogues(:island).id) }, as: :json
+
+      assert_response :unprocessable_content
+      assert_equal({ "password" => too_long }, json)
+    end
+
+    post "/users", params: { user: REGISTRATION.merge(password: "א" * 36, synagogue_id: synagogues(:island).id) }, as: :json
+    assert_response :created
+  end
+
   test "show includes the user type, synagogue name and synagogue reminder message" do
     get "/users/#{users(:admin).id}", headers: auth_headers(users(:admin))
 
