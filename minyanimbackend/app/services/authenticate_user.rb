@@ -27,7 +27,22 @@ class AuthenticateUser
       return failure(RENEWAL_REQUIRED)
     end
 
-    session, refresh_token = Session.start(user)
+    start_session(user)
+  end
+
+  # Starts the session with the member's row locked, and only if the password that was checked is
+  # still the member's and they are still active. A password change, a password link, or a
+  # deactivation that finished while the password was being checked ended every session already;
+  # one started after it would survive them. While the row is locked, they wait for the session to
+  # be saved, and then end it.
+  def self.start_session(user)
+    checked_digest = user.password_digest
+    session, refresh_token = User.transaction do
+      user.lock!
+      Session.start(user) if user.active && !user.invited? && user.password_digest == checked_digest
+    end
+    return failure(INVALID) unless session
+
     Result.new(session: session, refresh_token: refresh_token, errors: {})
   end
 
