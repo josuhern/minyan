@@ -106,4 +106,24 @@ class MalformedInputTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal({ "message" => [ "cannot contain a null character" ] }, json)
   end
+
+  test "a NUL byte in a user type's name is a validation error, never a server error" do
+    root = auth_headers(users(:root))
+    user_type = user_types(:user)
+
+    assert_no_difference "UserType.count" do
+      post "/user_types", params: { user_type: { name: "X\u0000" } }, headers: root, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "name" => [ "cannot contain a null character" ] }, json)
+    end
+
+    put "/user_types/#{user_type.id}", params: { user_type: { name: "User\u0000" } }, headers: root, as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "name" => [ "cannot contain a null character" ] }, json)
+    assert_equal UserType::USER, user_type.reload.name
+
+    post "/user_types", params: { user_type: { name: UserType::ADMIN } }, headers: root, as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "name" => [ "has already been taken" ] }, json)
+  end
 end
