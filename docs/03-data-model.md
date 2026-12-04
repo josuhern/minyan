@@ -41,7 +41,7 @@ One row per sign-in on one device or browser.
 |---|---|
 | `user_id` | Required; deleting the user deletes the row (foreign key with `on_delete: cascade`). |
 | `token_digest` | Unique. SHA-256 of the current refresh token; the token itself is never stored. |
-| `previous_token_digest` | SHA-256 of the refresh token the last rotation replaced. Also in `replaced_refresh_tokens`, which is what a refresh checks. |
+| `previous_token_digest` | SHA-256 of the refresh token the last rotation replaced. A refresh checks `replaced_refresh_tokens` first, then this column, which is the only record of a rotation the code before `replaced_refresh_tokens` made while a deployment was under way. |
 | `rotated_at` | When the refresh token was last replaced. |
 | `expires_at` | 30 days after the last sign-in or refresh. An expired row is refused, and deleted at the member's next sign-in. |
 

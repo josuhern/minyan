@@ -115,6 +115,41 @@ class SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The code before replaced_refresh_tokens kept only sessions.previous_token_digest. While it still
+  # serves during a deployment, after the migration ran, it rotates a session without a row there.
+  def rotate_as_before_replaced_refresh_tokens(session, presented_token)
+    new_token = SecureRandom.urlsafe_base64(32)
+    session.update_columns(token_digest: Session.digest(new_token), previous_token_digest: Session.digest(presented_token),
+                           rotated_at: Time.current, expires_at: Session::LIFETIME.from_now)
+    new_token
+  end
+
+  test "a refresh token that the code before replaced_refresh_tokens replaced is refused within 60 seconds" do
+    new_token = rotate_as_before_replaced_refresh_tokens(@session, @refresh_token)
+
+    travel 59.seconds do
+      post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
+      assert_response :unauthorized
+      assert Session.exists?(@session.id)
+
+      refresh_with(new_token)
+    end
+  end
+
+  test "a refresh token that the code before replaced_refresh_tokens replaced ends the session after 60 seconds" do
+    new_token = rotate_as_before_replaced_refresh_tokens(@session, @refresh_token)
+
+    travel 61.seconds do
+      post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
+      assert_response :unauthorized
+      assert_equal({ "error" => "Not Authorized" }, json)
+      assert_not Session.exists?(@session.id)
+
+      post "/session/refresh", params: { refresh_token: new_token }, as: :json
+      assert_response :unauthorized
+    end
+  end
+
   test "an expired session is refused" do
     travel 30.days + 1.second do
       post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json

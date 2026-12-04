@@ -35,12 +35,21 @@ class Session < ApplicationRecord
         session.destroy!
         nil
       else
-        replaced = ReplacedRefreshToken.find_by(token_digest: presented)
-        lock.find_by(id: replaced.session_id)&.destroy! if replaced && replaced.replaced_at < REPLACED_TOKEN_GRACE.ago
+        replaced_at, session_id = replaced_token(presented)
+        lock.find_by(id: session_id)&.destroy! if replaced_at && replaced_at < REPLACED_TOKEN_GRACE.ago
         nil
       end
     end
   end
+
+  # When the token was replaced and by which session, or nil. The code before replaced_refresh_tokens
+  # recorded a rotation only in previous_token_digest and rotated_at; while it still serves during a
+  # deployment, after the migration ran, a token it replaced is found there.
+  def self.replaced_token(digest)
+    ReplacedRefreshToken.where(token_digest: digest).pick(:replaced_at, :session_id) ||
+      where(previous_token_digest: digest).where.not(rotated_at: nil).pick(:rotated_at, :id)
+  end
+  private_class_method :replaced_token
 
   def usable? = expires_at.future? && user.active
 
