@@ -29,10 +29,12 @@ class MinyanimsController < ApplicationController
     authorize! pray.nil? || current_user.member_of?(pray.synagogue_id)
 
     # One answer per member and pray, also when two answers arrive at once (Minyanim.lock_answer). A pray
-    # that does not exist takes no lock: a new answer to it is refused.
+    # that does not exist takes no lock: a new answer to it is refused. The first answer is locked while
+    # it is found: one that a deletion of its member or its pray is destroying is waited for, and then
+    # not found, and the answer is written as a new one, which the deletion refuses ("must exist").
     Minyanim.transaction do
       Minyanim.lock_answer(current_user.id, pray.id) if pray
-      existing = Minyanim.find_by(user_id: current_user.id, pray_id: minyanim_params[:pray_id])
+      existing = Minyanim.lock.find_by(user_id: current_user.id, pray_id: minyanim_params[:pray_id])
       if existing
         if existing.update(minyanim_params)
           render json: existing

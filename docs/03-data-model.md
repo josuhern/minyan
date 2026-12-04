@@ -76,7 +76,7 @@ Deleting a service deletes its answers. It locks the service, then all its answe
 
 | Column | Notes |
 |---|---|
-| `user_id`, `pray_id` | Both required by the model, and must exist when the answer is written. The table has no foreign keys: an answer's save holds a key-share lock on its user and its service, and deleting either first locks the row it deletes. A deletion then destroys an answer saved first; an answer saved after it answers `must exist`. Rows that already lack one are left as they are. |
+| `user_id`, `pray_id` | Both required by the model, and must exist when the answer is written. The table has no foreign keys: an answer's save holds a key-share lock on its user and its service, and deleting either first locks the row it deletes. A deletion then destroys an answer saved first; an answer saved after it answers `must exist`, also a second answer whose first one the deletion destroys (it waits for the first answer's row, then finds none). Rows that already lack one are left as they are. |
 | `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. A new answer, and a status that is sent, must be one of these integers (otherwise 422); a row stored with another value is read as it is, and keeps it while no new status is sent. |
 
 Every deletion that deletes answers locks all of them at once, in the order of their ids, before it deletes any: two deletions that share answers (a user type's or a synagogue's and a service's) then take them in one order, and the second waits for the first instead of the database aborting one.

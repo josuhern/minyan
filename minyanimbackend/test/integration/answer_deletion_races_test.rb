@@ -125,6 +125,32 @@ class AnswerDeletionRacesTest < ActionDispatch::IntegrationTest
     assert_every_answer_has_a_service_and_a_member
   end
 
+  # A second answer updates the first: it finds the first answer while the deletion that is destroying
+  # it is held, and waits for it.
+  test "a deletion of a service held before its row is deleted: a second answer to it is refused" do
+    Minyanim.create!(user: @member, pray: @pray, status: 1)
+
+    deletion, write = held_while([ :delete, "/prays/#{@pray.id}", { headers: @admin, hold: :answered_row_before_deleting } ],
+                                 [ :post, "/minyanims", answer ])
+
+    assert_equal [ 204, 422 ], [ deletion, write ].map { it.try(:status) || it.class }
+    assert_equal({ "pray" => [ "must exist" ] }, JSON.parse(write.body))
+    assert_equal 0, Minyanim.where(pray_id: @pray.id).count
+    assert_every_answer_has_a_service_and_a_member
+  end
+
+  test "a deletion of a member held before its row is deleted: the member's second answer is refused" do
+    Minyanim.create!(user: @member, pray: @pray, status: 1)
+
+    deletion, write = held_while([ :delete, "/users/#{@member.id}", { headers: @admin, hold: :answered_row_before_deleting } ],
+                                 [ :post, "/minyanims", answer ])
+
+    assert_equal [ 204, 422 ], [ deletion, write ].map { it.try(:status) || it.class }
+    assert_equal({ "user" => [ "must exist" ] }, JSON.parse(write.body))
+    assert_equal 0, Minyanim.where(user_id: @member.id).count
+    assert_every_answer_has_a_service_and_a_member
+  end
+
   # Destroying a member deletes the member's answers; deleting a service locks it before its answers.
   test "a deletion of a synagogue held after a member's answers are deleted, while Root deletes a service of it: both end" do
     ohel = Synagogue.create!(name: "Ohel")
