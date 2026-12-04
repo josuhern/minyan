@@ -2,7 +2,7 @@
 
 The screens of the web app today, from `minyanimfrontend/src/app/app.routes.ts` and the menu of each role in `minyanimfrontend/src/app/layout/dashboard-state.ts`. It is the list the native apps are measured against. Update it in the pull request that adds, removes, or changes a screen.
 
-Paths follow `#/`. A first page load starts at the home page, except on `setPassword`, which a link from an email opens.
+Paths follow `#/`. A first page load starts at the home page, except on `setPassword` and `login`, which links from emails open.
 
 ## Public
 

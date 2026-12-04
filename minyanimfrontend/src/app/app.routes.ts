@@ -21,7 +21,12 @@ export const routes: Routes = [
     canActivateChild: [navigationGuard],
     children: [
       { path: '', pathMatch: 'full', component: Home },
-      { path: 'login', loadComponent: () => import('./pages/public/login').then((m) => m.Login) },
+      {
+        // Opened from the link of the welcome email.
+        path: 'login',
+        data: { deepLink: true },
+        loadComponent: () => import('./pages/public/login').then((m) => m.Login),
+      },
       {
         path: 'registrar',
         loadComponent: () => import('./pages/public/register-choice').then((m) => m.RegisterChoice),

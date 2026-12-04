@@ -68,8 +68,16 @@ test('home page shows the pitch, store links and sign in', async ({ page }) => {
 });
 
 test('a deep link on first load lands on the home page', async ({ page }) => {
-  await page.goto('/#/login');
+  await page.goto('/#/forgotPassword');
   await expect(page).toHaveURL(/#\/$/);
+});
+
+test('the sign-in link of the welcome email opens the sign-in page on a first load', async ({
+  page,
+}) => {
+  await page.goto('/#/login');
+  await expect(page).toHaveURL(/#\/login$/);
+  await expect(page.locator('#correo')).toBeVisible();
 });
 
 test('wrong credentials show an error', async ({ page }) => {

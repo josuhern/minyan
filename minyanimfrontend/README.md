@@ -19,7 +19,8 @@ e2e/         Playwright end-to-end tests
 ```
 
 URLs use hash routing (`#/login`, `#/dashboard/minyan`) so they work in mobile builds.
-The first page load always starts at the home page.
+The first page load starts at the home page, except on the pages that links from emails open
+(`setPassword` and `login`).
 
 ## Scripts
 
