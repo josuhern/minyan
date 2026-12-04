@@ -41,9 +41,23 @@ One row per sign-in on one device or browser.
 |---|---|
 | `user_id` | Required; deleting the user deletes the row (foreign key with `on_delete: cascade`). |
 | `token_digest` | Unique. SHA-256 of the current refresh token; the token itself is never stored. |
-| `previous_token_digest` | SHA-256 of the refresh token the last rotation replaced. Presented again within 60 seconds of the rotation it is refused; later, it ends the session. |
+| `previous_token_digest` | SHA-256 of the refresh token the last rotation replaced. Also in `replaced_refresh_tokens`, which is what a refresh checks. |
 | `rotated_at` | When the refresh token was last replaced. |
 | `expires_at` | 30 days after the last sign-in or refresh. An expired row is refused, and deleted at the member's next sign-in. |
+
+Deleting a session deletes its replaced refresh tokens.
+
+### `replaced_refresh_tokens`
+
+Every refresh token a session replaced, one row per rotation. A row lives as long as its session, so an active session gains one row each time it is refreshed (about one per 15 minutes of use).
+
+| Column | Notes |
+|---|---|
+| `session_id` | Required; deleting the session deletes the row (foreign key with `on_delete: cascade`). |
+| `token_digest` | Unique. SHA-256 of the replaced refresh token. |
+| `replaced_at` | When the rotation replaced it. Presented again within 60 seconds of this time the token is refused and the session survives (two tabs refreshing at once); later, it ends the session (a stolen token), however many rotations ago it was replaced. |
+
+Rows exist from the fix of issue #3 on; for sessions open before it, only the token of their last rotation was copied from `sessions.previous_token_digest`.
 
 ### `prays` (services)
 

@@ -56,6 +56,65 @@ class SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Refreshes the session with each token in turn and returns the last new one.
+  def refresh_with(token)
+    post "/session/refresh", params: { refresh_token: token }, as: :json
+    assert_response :success
+    json["refresh_token"]
+  end
+
+  test "a refresh token replaced two rotations ago, presented after 60 seconds, ends the session" do
+    second = refresh_with(@refresh_token)
+    third = refresh_with(second)
+
+    travel 65.seconds do
+      post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
+      assert_response :unauthorized
+      assert_equal({ "error" => "Not Authorized" }, json)
+      assert_not Session.exists?(@session.id)
+      assert_not ReplacedRefreshToken.exists?(session_id: @session.id)
+
+      post "/session/refresh", params: { refresh_token: third }, as: :json
+      assert_response :unauthorized
+    end
+  end
+
+  test "each replaced refresh token has its own 60 seconds from its replacement" do
+    start = Time.current
+    second = travel_to(start) { refresh_with(@refresh_token) }
+    third = travel_to(start + 50.seconds) { refresh_with(second) }
+
+    travel_to(start + 70.seconds) do
+      # The second token was replaced 20 seconds ago: refused, and the session survives.
+      post "/session/refresh", params: { refresh_token: second }, as: :json
+      assert_response :unauthorized
+      assert Session.exists?(@session.id)
+
+      # The first was replaced 70 seconds ago: the session ends.
+      post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
+      assert_response :unauthorized
+      assert_not Session.exists?(@session.id)
+
+      post "/session/refresh", params: { refresh_token: third }, as: :json
+      assert_response :unauthorized
+    end
+  end
+
+  test "a replaced refresh token of another session does not end this one" do
+    other_session, other_token = Session.start(users(:admin))
+    refresh_with(other_token)
+    current = refresh_with(@refresh_token)
+
+    travel 65.seconds do
+      post "/session/refresh", params: { refresh_token: other_token }, as: :json
+      assert_response :unauthorized
+      assert_not Session.exists?(other_session.id)
+      assert Session.exists?(@session.id)
+
+      refresh_with(current)
+    end
+  end
+
   test "an expired session is refused" do
     travel 30.days + 1.second do
       post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json

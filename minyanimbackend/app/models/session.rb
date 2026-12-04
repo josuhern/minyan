@@ -2,11 +2,14 @@
 # rotates on every use; the session lasts while it is refreshed at least once every 30 days.
 class Session < ApplicationRecord
   LIFETIME = 30.days
-  # Two tabs of one browser may refresh at once: the token a rotation replaced is refused for this
-  # long without harm. Presented later, it was stolen, and the session ends.
+  # Two tabs of one browser may refresh at once: a token a rotation replaced is refused for this
+  # long after its replacement without harm. Presented later, it was stolen, and the session ends,
+  # however many rotations ago it was replaced.
   REPLACED_TOKEN_GRACE = 60.seconds
 
   belongs_to :user
+  # Deleted with the session by the database (foreign key with on_delete: cascade).
+  has_many :replaced_refresh_tokens
 
   def self.digest(token) = Digest::SHA256.hexdigest(token)
 
@@ -32,8 +35,8 @@ class Session < ApplicationRecord
         session.destroy!
         nil
       else
-        replaced = lock.find_by(previous_token_digest: presented)
-        replaced.destroy! if replaced && replaced.rotated_at < REPLACED_TOKEN_GRACE.ago
+        replaced = ReplacedRefreshToken.find_by(token_digest: presented)
+        lock.find_by(id: replaced.session_id)&.destroy! if replaced && replaced.replaced_at < REPLACED_TOKEN_GRACE.ago
         nil
       end
     end
@@ -41,10 +44,14 @@ class Session < ApplicationRecord
 
   def usable? = expires_at.future? && user.active
 
+  # Every replaced token is kept in replaced_refresh_tokens, which the refresh checks.
+  # previous_token_digest and rotated_at still describe the last rotation, as before.
   def rotate_from(presented)
     token = SecureRandom.urlsafe_base64(32)
+    now = Time.current
+    replaced_refresh_tokens.create!(token_digest: presented, replaced_at: now)
     update!(token_digest: self.class.digest(token), previous_token_digest: presented,
-            rotated_at: Time.current, expires_at: LIFETIME.from_now)
+            rotated_at: now, expires_at: now + LIFETIME)
     [ self, token ]
   end
 end

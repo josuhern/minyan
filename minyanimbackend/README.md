@@ -30,7 +30,8 @@ bin/rails db:prepare  # create + load schema + seed (first run) or migrate
   exists and its member is active. Access tokens are signed with the app's `secret_key_base`;
   a token issued before Milestone 2 (without a session) is refused.
 - `POST /session/refresh` with `refresh_token` returns new tokens; the refresh token sent
-  stops working (presented again within 60 seconds it is refused, later it ends the session).
+  stops working (presented again within 60 seconds of its replacement it is refused; later it
+  ends the session, however many refreshes ago it was replaced).
   A session lasts 30 days from its last refresh. `DELETE /session` signs out that session.
 - Passwords have at least 8 characters of any kind and are never `123456` or the own email. The initial
   password (`123456`) starts no session: sign-in answers 401 `password renewal required`

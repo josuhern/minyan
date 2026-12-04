@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_04_000002) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000003) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -43,6 +43,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000002) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["synagogue_id"], name: "index_prays_on_synagogue_id"
+  end
+
+  create_table "replaced_refresh_tokens", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "session_id", null: false
+    t.string "token_digest", null: false
+    t.datetime "replaced_at", null: false
+    t.index ["session_id"], name: "index_replaced_refresh_tokens_on_session_id"
+    t.index ["token_digest"], name: "index_replaced_refresh_tokens_on_token_digest", unique: true
   end
 
   create_table "sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -93,5 +101,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_04_000002) do
     t.index ["user_type_id"], name: "index_users_on_user_type_id"
   end
 
+  add_foreign_key "replaced_refresh_tokens", "sessions", on_delete: :cascade
   add_foreign_key "sessions", "users", on_delete: :cascade
 end
