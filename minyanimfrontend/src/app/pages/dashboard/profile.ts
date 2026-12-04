@@ -3,17 +3,17 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { Alerts, SOMETHING_WENT_WRONG } from '../../core/alerts';
 import { Api } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { isConflict } from '../../core/http-errors';
+import { fieldErrors, isConflict, passwordProblem } from '../../core/http-errors';
 import { User } from '../../core/models';
 import { DashboardState } from '../../layout/dashboard-state';
 import { AlertsList } from '../../shared/alerts';
 import { FieldError } from '../../shared/field-error';
 import { IntlTelInputDirective } from '../../shared/intl-tel-input.directive';
-import { MatchesDirective } from '../../shared/matches.directive';
+import { PasswordFields } from '../../shared/password-fields';
 
 @Component({
   selector: 'app-profile',
-  imports: [FormsModule, AlertsList, FieldError, IntlTelInputDirective, MatchesDirective],
+  imports: [FormsModule, AlertsList, FieldError, IntlTelInputDirective, PasswordFields],
   templateUrl: './profile.html',
 })
 export class Profile implements OnInit {
@@ -24,8 +24,8 @@ export class Profile implements OnInit {
 
   protected readonly user = signal<User | null>(null);
   protected readonly loadingPassword = signal(false);
+  protected currentPassword = '';
   protected password = '';
-  protected passwordConfirmation = '';
 
   ngOnInit(): void {
     this.api.user(this.auth.payload().user_id).subscribe({
@@ -53,21 +53,27 @@ export class Profile implements OnInit {
     });
   }
 
-  protected updatePassword(form: NgForm, user: User): void {
-    if (this.password !== this.passwordConfirmation) {
-      this.alerts.add('warning', "Opps, password didn't match!");
-      return;
-    }
+  /** Changes the own password; the member's other sessions end, this one stays. */
+  protected updatePassword(form: NgForm): void {
     this.loadingPassword.set(true);
-    this.api.updatePassword(user.id, this.password).subscribe({
+    this.api.updatePassword(this.currentPassword, this.password).subscribe({
       next: () => {
         this.loadingPassword.set(false);
         this.alerts.add('success', 'Success, password updated!');
+        this.currentPassword = '';
+        this.password = '';
         form.resetForm();
       },
       error: (error) => {
-        this.alerts.add('danger', SOMETHING_WENT_WRONG);
         this.loadingPassword.set(false);
+        const problem = passwordProblem(error);
+        if (fieldErrors(error, 'current_password').length) {
+          this.alerts.add('danger', 'The current password is wrong.');
+        } else if (problem) {
+          this.alerts.add('danger', problem);
+        } else {
+          this.alerts.add('danger', SOMETHING_WENT_WRONG);
+        }
         console.info(error);
       },
     });

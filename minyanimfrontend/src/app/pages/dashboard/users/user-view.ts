@@ -19,7 +19,12 @@ import { AlertsList } from '../../../shared/alerts';
       <div class="col-md-12">
         <app-alerts />
         <ul class="list-group">
-          <li class="list-group-item"><strong>First name: </strong> {{ user()?.name }}</li>
+          <li class="list-group-item">
+            <strong>First name: </strong> {{ user()?.name }}
+            @if (user()?.invited) {
+              <span class="badge bg-secondary">Invited</span>
+            }
+          </li>
           <li class="list-group-item"><strong>Last name: </strong> {{ user()?.lastname }}</li>
           <li class="list-group-item"><strong>Email: </strong> {{ user()?.email }}</li>
           <li class="list-group-item"><strong>Phone: </strong> {{ user()?.phone }}</li>

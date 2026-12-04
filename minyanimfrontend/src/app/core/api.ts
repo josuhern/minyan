@@ -1,8 +1,24 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
-import { Attendance, AttendanceStatus, Draft, Pray, Synagogue, User, UserType } from './models';
+import {
+  Attendance,
+  AttendanceStatus,
+  Draft,
+  Pray,
+  Registration,
+  Synagogue,
+  Tokens,
+  User,
+  UserType,
+} from './models';
+
+/**
+ * Marks a request that must go out without the session, e.g. registering: with an Admin's token,
+ * POST /users would invite a member instead of registering the person at the keyboard.
+ */
+export const WITHOUT_SESSION = new HttpContextToken<boolean>(() => false);
 
 /** Typed client for every Rails API endpoint the app uses. */
 @Injectable({ providedIn: 'root' })
@@ -13,8 +29,8 @@ export class Api {
   private get<T>(path: string, params?: Record<string, string>): Observable<T> {
     return this.http.get<T>(this.base + path, { params });
   }
-  private post<T>(path: string, body: unknown): Observable<T> {
-    return this.http.post<T>(this.base + path, body);
+  private post<T>(path: string, body: unknown, context?: HttpContext): Observable<T> {
+    return this.http.post<T>(this.base + path, body, { context });
   }
   private put<T>(path: string, body: unknown): Observable<T> {
     return this.http.put<T>(this.base + path, body);
@@ -23,22 +39,49 @@ export class Api {
     return this.http.delete(this.base + path);
   }
 
-  // Authentication and registration (public)
+  // Sessions and passwords
   authenticate(email: string, password: string) {
-    return this.post<{ auth_token: string }>('/authenticate', { email, password });
+    return this.post<Tokens>('/authenticate', { email, password });
   }
+  /** New tokens for a refresh token; the one sent stops working. */
+  refreshSession(refreshToken: string) {
+    return this.post<Tokens>('/session/refresh', { refresh_token: refreshToken });
+  }
+  /** Ends the session of this browser only. */
+  signOut() {
+    return this.delete('/session');
+  }
+  /** Always succeeds, whether the email has an account or not. */
   forgotPassword(email: string) {
     return this.post<null>('/forgotPassword', { email });
   }
-  checkEmail(email: string) {
-    return this.get<{ exist: boolean }>('/checkEmail', { email });
+  /** Chooses a password with the token of a password link (invitation or reset). */
+  setPassword(token: string, password: string) {
+    return this.post<null>('/setPassword', { token, password });
   }
+  /** Changes the signed-in member's own password; ends their other sessions. */
+  updatePassword(currentPassword: string, newPassword: string) {
+    return this.post<null>('/updatePassword', {
+      current_password: currentPassword,
+      new_password: newPassword,
+    });
+  }
+  /** Mails a member an invitation (if invited) or a password link. */
+  sendPasswordLink(userId: string) {
+    return this.post<null>(`/users/${userId}/password_link`, {});
+  }
+
+  // Registration (public)
   defaultUserType() {
     return this.get<UserType | null>('/defaultUserType');
   }
-  /** Creates a synagogue together with its administrator account. */
-  registerSynagogue(synagogue: Draft<Synagogue>, user: Draft<User>) {
-    return this.post<Synagogue>('/registerSynagogue', { synagogue, user });
+  /** Registers a member (always a User) with the password they chose, and signs them in. */
+  register(user: Registration) {
+    return this.post<Tokens>('/users', { user }, new HttpContext().set(WITHOUT_SESSION, true));
+  }
+  /** Creates a synagogue together with its administrator account, and signs the administrator in. */
+  registerSynagogue(synagogue: Draft<Synagogue>, user: Registration) {
+    return this.post<{ synagogue: Synagogue } & Tokens>('/registerSynagogue', { synagogue, user });
   }
 
   // Synagogues
@@ -62,7 +105,8 @@ export class Api {
   user(id: string) {
     return this.get<User | null>(`/users/${id}`);
   }
-  createUser(user: Draft<User>) {
+  /** An Admin or Root adds a member, who receives an invitation to choose a password. */
+  inviteUser(user: Draft<User>) {
     return this.post<null>('/users', { user });
   }
   /** Sends the whole object back, as the forms edit the object returned by `user()`. */
@@ -79,9 +123,6 @@ export class Api {
   /** Active members of the signed-in user's synagogue. */
   activeUsers() {
     return this.get<User[]>('/activeUsers');
-  }
-  updatePassword(id: string, newpassword: string) {
-    return this.post<User>('/updatePassword', { id, newpassword });
   }
 
   // User types

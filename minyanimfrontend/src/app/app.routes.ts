@@ -43,6 +43,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/public/forgot-password').then((m) => m.ForgotPassword),
       },
       {
+        // Opened from the link of an invitation or a password email.
+        path: 'setPassword',
+        data: { deepLink: true },
+        loadComponent: () => import('./pages/public/set-password').then((m) => m.SetPassword),
+      },
+      {
         path: 'dashboard',
         component: DashboardLayout,
         data: { requireLogin: true },
