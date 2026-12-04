@@ -103,6 +103,13 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_equal({ "email" => [ "has already been taken" ] }, json)
   end
 
+  test "registration accepts a password of spaces only" do
+    post "/users", params: { user: REGISTRATION.merge(password: " " * 8, synagogue_id: synagogues(:island).id) }, as: :json
+
+    assert_response :created
+    assert User.find_by!(email: "eli@example.com").authenticate(" " * 8)
+  end
+
   test "registration with a blank, missing, or malformed email, or another case of a taken one, creates nothing" do
     { "" => [ "can't be blank" ], nil => [ "can't be blank" ], "   " => [ "can't be blank" ],
       "not an email 123" => [ "is invalid" ], " ANA@Example.com " => [ "has already been taken" ] }.each do |email, errors|

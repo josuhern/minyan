@@ -78,9 +78,11 @@ class User < ApplicationRecord
     generate_token_for(invited? ? :invitation : :password_reset)
   end
 
-  # Sets a password the member chose. Returns false, with errors, when it breaks a rule.
+  # Sets a password the member chose. Returns false, with errors, when it breaks a rule. Any
+  # characters count, spaces too; an empty or missing password is blank (assigning "" would keep the
+  # old one).
   def choose_password(password)
-    self.password = password.is_a?(String) ? password.presence : nil
+    self.password = password.is_a?(String) && !password.empty? ? password : nil
     self.password_set_at = Time.current
     save
   end

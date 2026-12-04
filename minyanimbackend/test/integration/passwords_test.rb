@@ -193,6 +193,15 @@ class PasswordsTest < ActionDispatch::IntegrationTest
     assert_response :no_content
   end
 
+  test "a password of spaces only is a password like any other" do
+    forgot_password("ana@example.com")
+
+    set_password(mailed_password_link_token, " " * 8)
+
+    assert_response :no_content
+    assert users(:member).reload.authenticate(" " * 8)
+  end
+
   # POST /updatePassword
 
   test "updatePassword changes the own password, keeps the current session and ends the others" do
