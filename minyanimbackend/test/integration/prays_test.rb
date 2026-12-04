@@ -27,6 +27,7 @@ class PraysTest < ActionDispatch::IntegrationTest
 
   test "todayPrays uses the caller's time zone to decide what today is" do
     travel_to Time.utc(2031, 1, 15, 6, 0) do # 22:00 on Jan 14 in Los Angeles
+      @headers = auth_headers(users(:admin)) # a token of today would have expired by then
       tonight = Pray.create!(synagogue: synagogues(:beth_shalom), name: "Late Maariv", date: Time.utc(2031, 1, 15, 7, 30))
 
       get "/todayPrays", params: { synagogue_id: synagogues(:beth_shalom).id, timezome: "America/Los_Angeles" }, headers: @headers

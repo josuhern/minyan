@@ -1,8 +1,9 @@
 class UsersController < ApplicationController
   PROFILE_FIELDS = %i[ name lastname email phone address ].freeze
 
-  skip_before_action :authenticate_request, only: [ :forgot_password, :check_email, :create ]
-  before_action :set_user, only: [ :show, :update, :destroy, :update_password ]
+  skip_before_action :authenticate_request, only: [ :forgot_password, :set_password, :create ]
+  before_action :set_user, only: [ :show, :update, :destroy, :send_password_link ]
+  limit_attempts :forgot_password
 
   # GET /users
   def index
@@ -19,63 +20,70 @@ class UsersController < ApplicationController
     render json: users_with_type_and_synagogue.where(synagogue_id: current_user.synagogue_id, active: true)
   end
 
-  # GET /checkEmail
-  def check_email
-    render json: { exist: User.exists?(email: params[:email]) }
-  end
-
   # GET /users/1
   def show
     authorize! @user.nil? || own_account? || current_user.manages_user?(@user)
     render json: @user
   end
 
-  # POST /users — public registration (always a plain User), or a Root/Admin adding a user.
+  # POST /users — public registration (always a plain User, who chooses a password and is signed in),
+  # or a Root/Admin inviting a member, who chooses a password through the invitation.
+  # A token that is sent must be valid, so that a manager whose access token expired is told to refresh
+  # it instead of being taken for somebody registering.
   def create
-    manager = AuthorizeApiRequest.call(request.headers)
-    manager = nil unless manager&.root? || manager&.admin?
-
-    @user = User.new(user_params.slice(*PROFILE_FIELDS, :synagogue_id))
-    if manager
-      authorize! @user.synagogue_id.nil? || manager.manages_synagogue?(@user.synagogue_id)
-      authorize! manager.can_assign_user_type?(user_params[:user_type_id])
-      @user.user_type_id = user_params[:user_type_id]
-    else
-      @user.user_type = UserType.find_by(name: UserType::USER)
+    if request.authorization.present?
+      @current_session = AuthorizeApiRequest.call(request.headers)
+      return render_not_authorized unless @current_session
     end
-    @user.password = User::DEFAULT_PASSWORD
-    @user.active = true
 
-    if @user.save
-      ExampleMailer.sample_email(@user).deliver_now
-      head :no_content
-    else
-      render json: @user.errors, status: :unprocessable_content
-    end
+    current_user&.root? || current_user&.admin? ? invite : register
   end
 
-  # POST /forgotPassword
+  # POST /forgotPassword — the same answer whether the email has an account or not.
   def forgot_password
     user = User.find_by(email: params[:email])
-    return render_not_found("Email not found") unless user
-
-    new_password = SecureRandom.alphanumeric(10)
-    user.password = new_password
-    PasswordMailer.password_email(user, new_password).deliver_now if user.save
+    AccountMailer.password_link(user, user.password_link_token).deliver_now if user&.active
     head :no_content
   end
 
-  # POST /updatePassword — the own password, or that of a user the caller manages.
-  def update_password
-    return render_not_found("User not found") unless @user
-    authorize! own_account? || current_user.manages_user?(@user)
+  # POST /setPassword — the member of a valid password link chooses a password; every session ends.
+  def set_password
+    user = User.find_by_password_link(params[:token])
+    return render json: { error: "This link is no longer valid" }, status: :unprocessable_content unless user&.active
 
-    @user.password = params[:newpassword]
-    if @user.save
-      render json: @user
+    if user.choose_password(params[:password])
+      user.sessions.delete_all
+      head :no_content
     else
-      render json: @user.errors, status: :unprocessable_content
+      render json: user.errors, status: :unprocessable_content
     end
+  end
+
+  # POST /updatePassword — always the caller's own password; the other sessions of the member end.
+  def update_password
+    user = current_user
+    unless user.authenticate(params[:current_password].to_s)
+      return render json: { current_password: [ "is incorrect" ] }, status: :unprocessable_content
+    end
+
+    if user.choose_password(params[:new_password])
+      user.sessions.where.not(id: current_session.id).delete_all
+      head :no_content
+    else
+      render json: user.errors, status: :unprocessable_content
+    end
+  end
+
+  # POST /users/:id/password_link — an invitation for a member who never chose a password, a reset
+  # link otherwise. The member's password and sessions stay as they are until the link is used.
+  def send_password_link
+    return render_not_found("User not found") unless @user
+    authorize! current_user.manages_user?(@user)
+    return render json: { error: "User is not active" }, status: :unprocessable_content unless @user.active
+
+    token = @user.password_link_token
+    (@user.invited? ? AccountMailer.invitation(@user, token) : AccountMailer.password_link(@user, token)).deliver_now
+    head :no_content
   end
 
   # PATCH/PUT /users/1
@@ -100,6 +108,37 @@ class UsersController < ApplicationController
 
   private
     def own_account? = @user.id == current_user.id
+
+    def register
+      registration = params.expect(user: [ *PROFILE_FIELDS, :synagogue_id, :password ])
+      @user = User.new(registration.slice(*PROFILE_FIELDS, :synagogue_id))
+      @user.user_type = UserType.find_by(name: UserType::USER)
+      @user.active = true
+
+      if @user.choose_password(registration[:password])
+        AccountMailer.welcome(@user).deliver_now
+        render json: session_tokens(*Session.start(@user)), status: :created
+      else
+        render json: @user.errors, status: :unprocessable_content
+      end
+    end
+
+    # A password sent by the manager is ignored: nobody sets another member's password.
+    def invite
+      @user = User.new(user_params.slice(*PROFILE_FIELDS, :synagogue_id))
+      authorize! @user.synagogue_id.nil? || current_user.manages_synagogue?(@user.synagogue_id)
+      authorize! current_user.can_assign_user_type?(user_params[:user_type_id])
+      @user.user_type_id = user_params[:user_type_id]
+      @user.active = true
+      @user.assign_unknown_password
+
+      if @user.save
+        AccountMailer.invitation(@user, @user.password_link_token).deliver_now
+        head :no_content
+      else
+        render json: @user.errors, status: :unprocessable_content
+      end
+    end
 
     def manageable_users
       authorize! current_user.root? || current_user.admin?

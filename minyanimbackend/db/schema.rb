@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2020_02_28_020836) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_04_000002) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -45,6 +45,19 @@ ActiveRecord::Schema[8.1].define(version: 2020_02_28_020836) do
     t.index ["synagogue_id"], name: "index_prays_on_synagogue_id"
   end
 
+  create_table "sessions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "user_id", null: false
+    t.string "token_digest", null: false
+    t.string "previous_token_digest"
+    t.datetime "rotated_at"
+    t.datetime "expires_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["previous_token_digest"], name: "index_sessions_on_previous_token_digest"
+    t.index ["token_digest"], name: "index_sessions_on_token_digest", unique: true
+    t.index ["user_id"], name: "index_sessions_on_user_id"
+  end
+
   create_table "synagogues", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name"
     t.string "address"
@@ -73,8 +86,12 @@ ActiveRecord::Schema[8.1].define(version: 2020_02_28_020836) do
     t.boolean "active"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "password_set_at"
+    t.datetime "password_link_sent_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["synagogue_id"], name: "index_users_on_synagogue_id"
     t.index ["user_type_id"], name: "index_users_on_user_type_id"
   end
+
+  add_foreign_key "sessions", "users", on_delete: :cascade
 end

@@ -53,6 +53,10 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: ENV.fetch("APP_HOST", "minyanim.herokuapp.com") }
 
+  # Address members open the web app at, for the links in emails (a password link opens its
+  # "setPassword" page). If it is wrong, every invitation and password link is broken.
+  config.x.web_url = ENV.fetch("WEB_URL") { "https://#{ENV.fetch('APP_HOST', 'minyanim.herokuapp.com')}" }
+
   # Outgoing SMTP server (Gmail by default). The password must come from the environment.
   config.action_mailer.delivery_method = :smtp
   config.action_mailer.perform_deliveries = true

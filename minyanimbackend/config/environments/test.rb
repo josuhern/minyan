@@ -36,6 +36,9 @@ Rails.application.configure do
   # Set host to be used by links generated in mailer templates.
   config.action_mailer.default_url_options = { host: "example.com" }
 
+  # Address of the web app, for the links in emails.
+  config.x.web_url = ENV.fetch("WEB_URL", "http://example.com")
+
   # Print deprecation notices to the stderr.
   config.active_support.deprecation = :stderr
 

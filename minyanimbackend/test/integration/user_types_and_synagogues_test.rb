@@ -66,27 +66,39 @@ class UserTypesAndSynagoguesTest < ActionDispatch::IntegrationTest
     assert_equal "/synagogues/#{json['id']}", URI(response.location).path
   end
 
-  test "registerSynagogue creates a synagogue and its Admin together, without a token" do
+  test "registerSynagogue creates a synagogue and its Admin together, without a token, and signs the Admin in" do
     assert_emails 1 do
       post "/registerSynagogue", params: { synagogue: { name: "Ohel", address: "3 Main St" },
                                            user: { name: "Eli", lastname: "Stern", email: "eli@example.com",
-                                                   user_type_id: user_types(:root).id } }, as: :json
+                                                   user_type_id: user_types(:root).id, password: "chosen-by-eli" } }, as: :json
     end
 
     assert_response :created
-    assert_equal "Ohel", json["name"]
+    assert_equal %w[ auth_token expires_in refresh_token synagogue ], json.keys.sort
+    assert_equal "Ohel", json["synagogue"]["name"]
     admin = User.find_by!(email: "eli@example.com")
-    assert_equal [ json["id"], user_types(:admin).id, true ], admin.values_at(:synagogue_id, :user_type_id, :active)
+    assert_equal [ json["synagogue"]["id"], user_types(:admin).id, true ], admin.values_at(:synagogue_id, :user_type_id, :active)
+    assert admin.authenticate("chosen-by-eli")
+    assert_not admin.invited?
+    assert_equal admin.sessions.sole.id, JsonWebToken.decode(json["auth_token"])[:session_id]
+    assert_equal "Welcome to Minyanim", ActionMailer::Base.deliveries.last.subject
+
+    get "/users/#{admin.id}", headers: { "Authorization" => "Bearer #{json['auth_token']}" }
+    assert_equal "Admin", json["user_type_name"]
   end
 
-  test "registerSynagogue with a taken email creates nothing" do
-    assert_no_difference -> { Synagogue.count } do
-      post "/registerSynagogue", params: { synagogue: { name: "Ohel" },
-                                           user: { name: "Ana", lastname: "Levi", email: "ana@example.com" } }, as: :json
-    end
+  test "registerSynagogue with a taken email or a bad password creates nothing" do
+    [ [ { email: "ana@example.com", password: "long-enough" }, { "email" => [ "has already been taken" ] } ],
+      [ { email: "new@example.com", password: "short" }, { "password" => [ "is too short (minimum is 8 characters)" ] } ],
+      [ { email: "new@example.com" }, { "password" => [ "can't be blank" ] } ] ].each do |user, errors|
+      assert_no_difference %w[ Synagogue.count User.count Session.count ] do
+        post "/registerSynagogue", params: { synagogue: { name: "Ohel" }, user: { name: "Ana", lastname: "Levi", **user } }, as: :json
+      end
 
-    assert_response :unprocessable_content
-    assert_equal({ "email" => [ "has already been taken" ] }, json)
+      assert_response :unprocessable_content
+      assert_equal errors, json
+    end
+    assert_no_emails
   end
 
   test "synagogue update and destroy need a token" do
@@ -105,7 +117,7 @@ class UserTypesAndSynagoguesTest < ActionDispatch::IntegrationTest
     delete "/synagogues/#{synagogues(:beth_shalom).id}", headers: auth_headers(users(:admin))
     assert_response :forbidden
 
-    assert_difference -> { User.count } => -3 do
+    assert_difference -> { User.count } => -5 do
       delete "/synagogues/#{synagogues(:beth_shalom).id}", headers: auth_headers(users(:root))
     end
   end

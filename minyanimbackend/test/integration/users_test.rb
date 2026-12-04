@@ -1,39 +1,55 @@
 require "test_helper"
 
 class UsersTest < ActionDispatch::IntegrationTest
-  test "public registration creates an active user with the default password and emails it" do
+  REGISTRATION = { name: "Eli", lastname: "Stern", email: "eli@example.com", phone: "+12065550107", password: "chosen-by-eli" }.freeze
+
+  test "public registration creates an active User with the chosen password, signs them in, and welcomes them" do
     assert_emails 1 do
-      post "/users", params: { user: { name: "Eli", lastname: "Stern", email: "eli@example.com", phone: "+12065550107",
-                                       user_type_id: user_types(:user).id, synagogue_id: synagogues(:island).id } }, as: :json
+      post "/users", params: { user: REGISTRATION.merge(synagogue_id: synagogues(:island).id) }, as: :json
     end
 
-    assert_response :no_content
+    assert_response :created
+    assert_equal %w[ auth_token expires_in refresh_token ], json.keys.sort
     user = User.find_by!(email: "eli@example.com")
-    assert user.active
-    assert_equal user_types(:user).id, user.user_type_id
-    assert user.authenticate(User::DEFAULT_PASSWORD)
-    assert_equal "Welcome to Minyanim", ActionMailer::Base.deliveries.last.subject
+    assert_equal [ true, user_types(:user).id, false ], [ user.active, user.user_type_id, user.invited? ]
+    assert_in_delta Time.current, user.password_set_at, 5
+    assert user.authenticate("chosen-by-eli")
+    assert_equal user.sessions.sole.id, JsonWebToken.decode(json["auth_token"])[:session_id]
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal "Welcome to Minyanim", mail.subject
+    assert_no_match "chosen-by-eli", mail.text_part.body.to_s
+
+    get "/user_types", headers: { "Authorization" => "Bearer #{json['auth_token']}" }
+    assert_response :success
   end
 
-  test "public registration always creates a plain User, whatever role is asked for" do
+  test "public registration always creates a plain User, whatever role is asked for, also with a User's token" do
     [ {}, auth_headers(users(:member)) ].each_with_index do |headers, i|
-      post "/users", params: { user: { name: "Eve", lastname: "Mal", email: "eve#{i}@example.com", active: false,
-                                       user_type_id: user_types(:root).id, synagogue_id: synagogues(:island).id } },
+      post "/users", params: { user: REGISTRATION.merge(email: "eve#{i}@example.com", active: false, user_type_id: user_types(:root).id,
+                                                        synagogue_id: synagogues(:island).id) },
                      headers: headers, as: :json
 
-      assert_response :no_content
+      assert_response :created
       assert_equal [ user_types(:user).id, true ], User.find_by!(email: "eve#{i}@example.com").values_at(:user_type_id, :active)
     end
   end
 
-  test "an Admin adds users to the own synagogue only, and never as Root" do
+  test "an Admin invites members to the own synagogue only, and never as Root" do
     headers = auth_headers(users(:admin))
-    new_user = { name: "Gil", lastname: "Roth", email: "gil@example.com" }
+    new_user = { name: "Gil", lastname: "Roth", email: "gil@example.com", password: "set-by-the-admin" }
 
-    post "/users", params: { user: new_user.merge(user_type_id: user_types(:admin).id, synagogue_id: synagogues(:beth_shalom).id) },
-                   headers: headers, as: :json
+    assert_emails 1 do
+      assert_no_difference -> { Session.count - 1 } do # the Admin's own session from auth_headers
+        post "/users", params: { user: new_user.merge(user_type_id: user_types(:admin).id, synagogue_id: synagogues(:beth_shalom).id) },
+                       headers: headers, as: :json
+      end
+    end
     assert_response :no_content
-    assert_equal user_types(:admin).id, User.find_by!(email: "gil@example.com").user_type_id
+    gil = User.find_by!(email: "gil@example.com")
+    assert_equal [ user_types(:admin).id, true, true ], [ gil.user_type_id, gil.active, gil.invited? ]
+    assert_not gil.authenticate("set-by-the-admin"), "nobody sets another member's password"
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal [ [ "gil@example.com" ], "You were added to Beth Shalom on Minyanim" ], [ mail.to, mail.subject ]
 
     post "/users", params: { user: new_user.merge(email: "gil2@example.com", user_type_id: user_types(:user).id,
                                                   synagogue_id: synagogues(:island).id) }, headers: headers, as: :json
@@ -45,37 +61,110 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_not User.exists?(email: %w[ gil2@example.com gil3@example.com ])
   end
 
+  test "Root invites members anywhere, with any role" do
+    post "/users", params: { user: { name: "Noa", lastname: "Bar", email: "noa@example.com", user_type_id: user_types(:root).id,
+                                     synagogue_id: synagogues(:beth_shalom).id } }, headers: auth_headers(users(:root)), as: :json
+
+    assert_response :no_content
+    noa = User.find_by!(email: "noa@example.com")
+    assert_equal [ user_types(:root).id, synagogues(:beth_shalom).id, true ], [ noa.user_type_id, noa.synagogue_id, noa.invited? ]
+  end
+
+  test "an invited member cannot sign in until they use the invitation" do
+    post "/users", params: { user: { name: "Gil", lastname: "Roth", email: "gil@example.com", user_type_id: user_types(:user).id,
+                                     synagogue_id: synagogues(:beth_shalom).id } }, headers: auth_headers(users(:admin)), as: :json
+    token = mailed_password_link_token
+
+    post "/setPassword", params: { token: token, password: "gil's own one" }, as: :json
+    assert_response :no_content
+
+    post "/authenticate", params: { email: "gil@example.com", password: "gil's own one" }, as: :json
+    assert_response :success
+  end
+
+  test "an expired or invalid token on POST /users is refused, not taken for a registration" do
+    session, _refresh_token = Session.start(users(:admin))
+    expired = access_token(users(:admin), session, 1.minute.ago)
+
+    [ "Bearer #{expired}", "garbage" ].each do |header|
+      assert_no_difference -> { User.count } do
+        post "/users", params: { user: REGISTRATION.merge(synagogue_id: synagogues(:beth_shalom).id) },
+                       headers: { "Authorization" => header }, as: :json
+      end
+      assert_response :unauthorized
+      assert_equal({ "error" => "Not Authorized" }, json)
+    end
+  end
+
   test "registration with a taken email is a validation error" do
-    post "/users", params: { user: { name: "Ana", lastname: "Levi", email: "ana@example.com",
-                                     user_type_id: user_types(:user).id, synagogue_id: synagogues(:island).id } }, as: :json
+    post "/users", params: { user: REGISTRATION.merge(email: "ana@example.com", synagogue_id: synagogues(:island).id) }, as: :json
 
     assert_response :unprocessable_content
     assert_equal({ "email" => [ "has already been taken" ] }, json)
   end
 
   test "registration without a synagogue is a validation error" do
-    post "/users", params: { user: { name: "X", lastname: "Y", email: "x@example.com", user_type_id: user_types(:user).id } }, as: :json
+    post "/users", params: { user: REGISTRATION }, as: :json
 
     assert_response :unprocessable_content
     assert_equal({ "synagogue" => [ "must exist" ] }, json)
+  end
+
+  test "registration with a password that breaks a rule creates nothing" do
+    { "short12" => "is too short (minimum is 8 characters)", "123456" => "cannot be 123456",
+      "ELI@example.com" => "cannot be your email", "" => "can't be blank" }.each do |password, message|
+      assert_no_difference -> { User.count } do
+        post "/users", params: { user: REGISTRATION.merge(password: password, synagogue_id: synagogues(:island).id) }, as: :json
+      end
+
+      assert_response :unprocessable_content
+      assert_includes json["password"], message
+    end
+    assert_no_emails
   end
 
   test "show includes the user type, synagogue name and synagogue reminder message" do
     get "/users/#{users(:admin).id}", headers: auth_headers(users(:admin))
 
     assert_response :success
-    assert_equal [ "Admin", "Beth Shalom", "Please come to minyan" ], json.values_at("user_type_name", "synagogue_name", "synagogue_message")
+    assert_equal [ "Admin", "Beth Shalom", "Please come to minyan", false ],
+                 json.values_at("user_type_name", "synagogue_name", "synagogue_message", "invited")
   end
 
-  test "the password hash is never returned" do
+  test "every user in a response says whether they are invited" do
+    get "/users/#{users(:invited).id}", headers: auth_headers(users(:admin))
+    assert_equal true, json["invited"]
+
+    get "/usersByUser", headers: auth_headers(users(:admin))
+    assert_equal({ "ana@example.com" => false, "ben@example.com" => false, "dan@example.com" => false,
+                   "ira@example.com" => true, "lea@example.com" => true }, json.to_h { [ it["email"], it["invited"] ] })
+
+    put "/users/#{users(:invited).id}", params: { name: "Ira B" }, headers: auth_headers(users(:admin)), as: :json
+    assert_equal true, json["invited"]
+  end
+
+  test "no response contains the password hash or the password state" do
+    hidden = %w[ password_digest password_set_at password_link_sent_at ]
+    responses = []
+
     get "/users/#{users(:admin).id}", headers: auth_headers(users(:admin))
-    assert_not json.key?("password_digest")
-
+    responses << json
     get "/usersByUser", headers: auth_headers(users(:root))
-    assert json.none? { it.key?("password_digest") }
+    responses.concat(json)
+    get "/users", headers: auth_headers(users(:root))
+    responses.concat(json)
+    get "/activeUsers", headers: auth_headers(users(:member))
+    responses.concat(json)
+    put "/users/#{users(:member).id}", params: { name: "Anna" }, headers: auth_headers(users(:member)), as: :json
+    responses << json
+    post "/authenticate", params: { email: "ana@example.com", password: PASSWORD }, as: :json
+    responses << json
+    post "/users", params: { user: REGISTRATION.merge(synagogue_id: synagogues(:island).id) }, as: :json
+    responses << json
+    post "/registerSynagogue", params: { synagogue: { name: "Ohel" }, user: REGISTRATION.merge(email: "eli2@example.com") }, as: :json
+    responses << json << json["synagogue"]
 
-    post "/updatePassword", params: { id: users(:admin).id, newpassword: "secret99" }, headers: auth_headers(users(:admin)), as: :json
-    assert_not json.key?("password_digest")
+    responses.each { |body| assert_empty hidden & body.keys, body.inspect }
   end
 
   test "members see only their own account; Admins only their synagogue's users" do
@@ -106,30 +195,28 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_equal User.count, json.size
 
     get "/usersByUser", headers: auth_headers(users(:admin))
-    assert_equal %w[ ana@example.com ben@example.com dan@example.com ], json.map { it["email"] }.sort
+    assert_equal %w[ ana@example.com ben@example.com dan@example.com ira@example.com lea@example.com ], json.map { it["email"] }.sort
     assert json.all? { it.key?("user_type_name") && it.key?("synagogue_name") }
   end
 
   test "usersByUser and activeUsers go by the token, not by a user_id from the client" do
     get "/usersByUser", params: { user_id: users(:root).id }, headers: auth_headers(users(:admin))
-    assert_equal %w[ ana@example.com ben@example.com dan@example.com ], json.map { it["email"] }.sort
+    assert_equal %w[ ana@example.com ben@example.com dan@example.com ira@example.com lea@example.com ], json.map { it["email"] }.sort
 
     get "/activeUsers", params: { user_id: users(:root).id }, headers: auth_headers(users(:member))
-    assert_equal %w[ ana@example.com ben@example.com ], json.map { it["email"] }.sort
+    assert_equal %w[ ana@example.com ben@example.com ira@example.com lea@example.com ], json.map { it["email"] }.sort
   end
 
   test "activeUsers lists only active members of the requester's synagogue" do
     get "/activeUsers", headers: auth_headers(users(:admin))
 
-    assert_equal %w[ ana@example.com ben@example.com ], json.map { it["email"] }.sort
+    assert_equal %w[ ana@example.com ben@example.com ira@example.com lea@example.com ], json.map { it["email"] }.sort
   end
 
-  test "checkEmail reports whether an email is registered" do
+  test "checkEmail no longer exists" do
     get "/checkEmail", params: { email: "ana@example.com" }
-    assert_equal({ "exist" => true }, json)
 
-    get "/checkEmail", params: { email: "nobody@example.com" }
-    assert_equal({ "exist" => false }, json)
+    assert_response :not_found
   end
 
   test "update accepts the full object the profile page sends back" do
@@ -140,7 +227,7 @@ class UsersTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_equal [ "Anna", "+12065550111" ], users(:member).reload.values_at(:name, :phone)
-    assert users(:member).authenticate(User::DEFAULT_PASSWORD), "password must be unchanged"
+    assert users(:member).authenticate(PASSWORD), "password must be unchanged"
   end
 
   test "nobody changes their own role, synagogue or active flag, nor the password hash" do
@@ -176,15 +263,11 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_response :forbidden
   end
 
-  test "members cannot change, delete or set the password of other users" do
+  test "members cannot change or delete other users" do
     headers = auth_headers(users(:member))
 
     put "/users/#{users(:admin).id}", params: { name: "Hacked" }, headers: headers, as: :json
     assert_response :forbidden
-
-    post "/updatePassword", params: { id: users(:admin).id, newpassword: "hacked99" }, headers: headers, as: :json
-    assert_response :forbidden
-    assert users(:admin).reload.authenticate(User::DEFAULT_PASSWORD)
 
     delete "/users/#{users(:admin).id}", headers: headers
     assert_response :forbidden
@@ -194,44 +277,11 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert User.exists?(users(:member).id)
   end
 
-  test "an Admin can set the password of a user they manage" do
-    post "/updatePassword", params: { id: users(:member).id, newpassword: "secret99" }, headers: auth_headers(users(:admin)), as: :json
-
-    assert_response :success
-    assert users(:member).reload.authenticate("secret99")
-  end
-
   test "update to a taken email is a validation error" do
     put "/users/#{users(:member).id}", params: { email: "ben@example.com" }, headers: auth_headers(users(:member)), as: :json
 
     assert_response :unprocessable_content
     assert_equal({ "email" => [ "has already been taken" ] }, json)
-  end
-
-  test "updatePassword sets a new password" do
-    post "/updatePassword", params: { id: users(:member).id, newpassword: "secret99" }, headers: auth_headers(users(:member)), as: :json
-
-    assert_response :success
-    assert users(:member).reload.authenticate("secret99")
-  end
-
-  test "forgotPassword replaces the password and emails the new one" do
-    assert_emails 1 do
-      post "/forgotPassword", params: { email: "ana@example.com" }, as: :json
-    end
-
-    assert_response :no_content
-    mail = ActionMailer::Base.deliveries.last
-    new_password = mail.text_part.body.to_s[/Your new password is: (\w+)/, 1]
-    assert_equal 10, new_password.size
-    assert users(:member).reload.authenticate(new_password)
-    assert_not users(:member).authenticate(User::DEFAULT_PASSWORD)
-  end
-
-  test "forgotPassword for an unknown email is not found" do
-    post "/forgotPassword", params: { email: "nobody@example.com" }, as: :json
-
-    assert_response :not_found
   end
 
   test "destroy removes the user and their attendance" do

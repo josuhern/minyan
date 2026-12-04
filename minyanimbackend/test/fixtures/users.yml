@@ -1,9 +1,12 @@
-<% digest = BCrypt::Password.create(User::DEFAULT_PASSWORD, cost: BCrypt::Engine::MIN_COST) %>
+<% digest = BCrypt::Password.create("password1", cost: BCrypt::Engine::MIN_COST) %>
+<% initial = BCrypt::Password.create(User::INITIAL_PASSWORD, cost: BCrypt::Engine::MIN_COST) %>
+<% unknown = BCrypt::Password.create(SecureRandom.urlsafe_base64(32), cost: BCrypt::Engine::MIN_COST) %>
 root:
   name: Josue
   lastname: Hernandez Mateo
   email: root@example.com
   password_digest: <%= digest %>
+  password_set_at: 2026-01-01 00:00:00
   active: true
   user_type: root
   synagogue: island
@@ -14,6 +17,7 @@ admin:
   email: ben@example.com
   phone: "+12065550104"
   password_digest: <%= digest %>
+  password_set_at: 2026-01-01 00:00:00
   active: true
   user_type: admin
   synagogue: beth_shalom
@@ -24,6 +28,7 @@ member:
   email: ana@example.com
   phone: "+12065550101"
   password_digest: <%= digest %>
+  password_set_at: 2026-01-01 00:00:00
   active: true
   user_type: user
   synagogue: beth_shalom
@@ -34,6 +39,27 @@ inactive:
   email: dan@example.com
   phone: "+12065550105"
   password_digest: <%= digest %>
+  password_set_at: 2026-01-01 00:00:00
   active: false
+  user_type: user
+  synagogue: beth_shalom
+
+# An account that still has the initial password: it never chose one.
+legacy:
+  name: Lea
+  lastname: Gold
+  email: lea@example.com
+  password_digest: <%= initial %>
+  active: true
+  user_type: user
+  synagogue: beth_shalom
+
+# Added by an Admin; has not used the invitation yet.
+invited:
+  name: Ira
+  lastname: Weiss
+  email: ira@example.com
+  password_digest: <%= unknown %>
+  active: true
   user_type: user
   synagogue: beth_shalom

@@ -1,5 +1,5 @@
 # Initial data: one synagogue, the three user types the app relies on
-# ("Root", "Admin", "User"), and a Root account to sign in with.
+# ("Root", "Admin", "User"), and a Root account to sign in with (password "minyanim-root").
 # Loaded by `bin/rails db:seed` (and by `db:prepare` when it creates the database).
 root_site = Synagogue.create!(
   name: "Island Synagogue",
@@ -15,8 +15,8 @@ User.create!(
   name: "Josue",
   lastname: "Hernandez Mateo",
   email: "yhoshua6@gmail.com",
-  password: User::DEFAULT_PASSWORD,
-  password_confirmation: User::DEFAULT_PASSWORD,
+  password: "minyanim-root",
+  password_set_at: Time.current,
   active: true,
   user_type: root,
   synagogue: root_site

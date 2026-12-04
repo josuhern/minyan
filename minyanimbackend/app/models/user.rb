@@ -1,13 +1,63 @@
 class User < ApplicationRecord
-  DEFAULT_PASSWORD = "123456".freeze
+  # The password every account was created with before members chose their own. It is kept only to
+  # recognise accounts that still have it; it never starts a session.
+  INITIAL_PASSWORD = "123456".freeze
+  INVITATION_EXPIRES_IN = 7.days
+  PASSWORD_RESET_EXPIRES_IN = 2.hours
 
   belongs_to :user_type
   belongs_to :synagogue
   has_many :minyanims, dependent: :destroy
+  has_many :sessions, dependent: :destroy
 
-  has_secure_password
+  # The built-in reset token is replaced by the two password links below.
+  has_secure_password reset_token: false
 
   validates :email, uniqueness: true
+  validates :password, length: { minimum: 8, maximum: 72 }, allow_nil: true
+  validate :password_is_not_guessable
+
+  # Deactivating a member ends their sessions at once.
+  after_update -> { sessions.delete_all }, if: -> { saved_change_to_active? && !active }
+
+  # A password link dies when the password changes (the salt changes) or a newer link is sent.
+  generates_token_for :invitation, expires_in: INVITATION_EXPIRES_IN do
+    password_link_state
+  end
+
+  generates_token_for :password_reset, expires_in: PASSWORD_RESET_EXPIRES_IN do
+    password_link_state
+  end
+
+  # The member of a password link that is still valid, or nil.
+  def self.find_by_password_link(token)
+    return if token.blank?
+
+    find_by_token_for(:invitation, token) || find_by_token_for(:password_reset, token)
+  end
+
+  # A member who never chose a password: added by an administrator, or still on the initial password.
+  def invited? = password_set_at.nil?
+
+  # Stamps the sending time, which cancels every earlier link, and returns a new link token:
+  # an invitation (7 days) for a member who never chose a password, otherwise a reset (2 hours).
+  def password_link_token
+    update_column(:password_link_sent_at, Time.current)
+    generate_token_for(invited? ? :invitation : :password_reset)
+  end
+
+  # Sets a password the member chose. Returns false, with errors, when it breaks a rule.
+  def choose_password(password)
+    self.password = password.presence
+    self.password_set_at = Time.current
+    save
+  end
+
+  # A password nobody learns, for a member who must choose theirs through an invitation.
+  def assign_unknown_password
+    self.password = SecureRandom.urlsafe_base64(32)
+    self.password_set_at = nil
+  end
 
   def root? = user_type&.name == UserType::ROOT
   def admin? = user_type&.name == UserType::ADMIN
@@ -23,10 +73,22 @@ class User < ApplicationRecord
   # Root may hand out any role; Admins may hand out every role but Root.
   def can_assign_user_type?(user_type_id) = root? || UserType.where(id: user_type_id, name: UserType::ROOT).none?
 
-  # The password hash never leaves the server.
+  # The password hash and the password state never leave the server; `invited` says what a client needs.
   def serializable_hash(options = nil)
     options = (options || {}).dup
-    options[:except] = Array(options[:except]) + [ "password_digest" ]
-    super(options)
+    options[:except] = Array(options[:except]) + %w[ password_digest password_set_at password_link_sent_at ]
+    super(options).merge("invited" => invited?)
   end
+
+  private
+    def password_link_state
+      [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6) ]
+    end
+
+    def password_is_not_guessable
+      return if password.nil?
+
+      errors.add(:password, "cannot be #{INITIAL_PASSWORD}") if password == INITIAL_PASSWORD
+      errors.add(:password, "cannot be your email") if email.present? && password.casecmp?(email)
+    end
 end
