@@ -7,6 +7,8 @@ class Minyanim < ApplicationRecord
   belongs_to :user
   belongs_to :pray
 
+  before_validation :lock_user_and_pray
+
   # A member has one answer per pray, but the table has no unique index on user_id and pray_id (rows
   # written before the API kept one answer may repeat a pair). Two answers sent at the same moment
   # would both find none and both insert one. Whoever looks for the answer first takes this lock on
@@ -16,4 +18,25 @@ class Minyanim < ApplicationRecord
     sql = sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?, hashtext(?))", ANSWER_LOCK, "#{user_id} #{pray_id}" ])
     with_connection { it.execute(sql) }
   end
+
+  private
+    # The minyanims table has no foreign keys. A member or a service deleted while an answer is written
+    # to it would leave the answer behind: the deletion destroys the answers it finds, and then its row.
+    # A new answer, and one given another member or service, holds a key-share lock on its member and
+    # its service until its transaction ends (validation runs inside the transaction of the save); the
+    # deletion first locks the row it deletes (User, Pray). Whichever locks first, the other waits. A
+    # deletion that waited finds the answer and destroys it; an answer that waited finds the row gone,
+    # and the association's validation answers "must exist". A record given as an object would be
+    # trusted by that validation, so it is read again by its id. Members before services, as the
+    # deletion of a synagogue destroys them.
+    def lock_user_and_pray
+      { user: User, pray: Pray }.each do |name, model|
+        attribute = :"#{name}_id"
+        next unless new_record? || will_save_change_to_attribute?(attribute)
+        next if self[attribute].nil?
+
+        locked = model.where(id: self[attribute]).lock("FOR KEY SHARE").pluck(:id)
+        association(name).reset if locked.empty?
+      end
+    end
 end

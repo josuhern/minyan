@@ -11,7 +11,7 @@ What exists today, from `minyanimbackend/db/schema.rb`. Update this page in the 
 | `name`, `address`, `phone` | Text. Nothing is required by the database. |
 | `message` | The synagogue's default reminder message. |
 
-Has many users and services; deleting a synagogue deletes both.
+Has many users and services; deleting a synagogue deletes both. The deletion locks the synagogue, then its users, then its services, before it deletes any of them.
 
 ### `user_types`
 
@@ -74,7 +74,7 @@ Deleting a service deletes its answers.
 
 | Column | Notes |
 |---|---|
-| `user_id`, `pray_id` | Both required by the model. |
+| `user_id`, `pray_id` | Both required by the model, and must exist when the answer is written. The table has no foreign keys: an answer's save holds a key-share lock on its user and its service, and deleting either first locks the row it deletes. A deletion then destroys an answer saved first; an answer saved after it answers `must exist`. Rows that already lack one are left as they are. |
 | `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. |
 
 The API keeps one answer per user and service: a second answer updates the first, also when two answers arrive at the same moment (each takes a lock on the user and the service while it looks for the answer and saves). No database constraint enforces it: rows written before may repeat a pair.

@@ -42,8 +42,10 @@ class User < ApplicationRecord
   # A deletion locks the member's row before it deletes the member's sessions and answers, in the
   # order of every write that ends the member's sessions (a deactivation, a password change, a password
   # chosen through a link: the row, then the sessions). In the other order each would wait for the
-  # other, and the database would abort one. A write that waited finds the member gone. A member
-  # already deleted by another request has nothing to lock, and its deletion goes on as before.
+  # other, and the database would abort one. A write that waited finds the member gone. An answer
+  # written at the same moment waits, or is waited for and destroyed with the others
+  # (Minyanim#lock_user_and_pray). A member already deleted by another request has nothing to lock,
+  # and its deletion goes on as before.
   before_destroy -> { self.class.where(id: id).lock.pluck(:id) }, prepend: true
 
   # A password link dies when the password changes (the salt changes), a newer link is sent, or the
