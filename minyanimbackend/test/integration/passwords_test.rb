@@ -144,7 +144,7 @@ class PasswordsTest < ActionDispatch::IntegrationTest
   end
 
   test "an unknown token, a missing token, and the link of an inactive member are refused the same way" do
-    [ "unknown", "", nil ].each do |token|
+    [ "unknown", "", nil, { "a" => "b" }, 12 ].each do |token|
       set_password(token)
       assert_link_refused
     end
@@ -161,7 +161,7 @@ class PasswordsTest < ActionDispatch::IntegrationTest
     token = mailed_password_link_token
 
     { "short12" => "is too short (minimum is 8 characters)", User::INITIAL_PASSWORD => "cannot be 123456",
-      "ANA@example.com" => "cannot be your email", "" => "can't be blank" }.each do |password, message|
+      "ANA@example.com" => "cannot be your email", "" => "can't be blank", 12345678 => "can't be blank" }.each do |password, message|
       set_password(token, password)
       assert_response :unprocessable_content
       assert_includes json["password"], message

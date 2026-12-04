@@ -31,7 +31,7 @@ class User < ApplicationRecord
 
   # The member of a password link that is still valid, or nil.
   def self.find_by_password_link(token)
-    return if token.blank?
+    return unless token.is_a?(String) && token.present?
 
     find_by_token_for(:invitation, token) || find_by_token_for(:password_reset, token)
   end
@@ -48,7 +48,7 @@ class User < ApplicationRecord
 
   # Sets a password the member chose. Returns false, with errors, when it breaks a rule.
   def choose_password(password)
-    self.password = password.presence
+    self.password = password.is_a?(String) ? password.presence : nil
     self.password_set_at = Time.current
     save
   end
