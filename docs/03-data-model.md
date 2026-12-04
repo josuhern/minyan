@@ -77,7 +77,7 @@ Deleting a service deletes its answers.
 | `user_id`, `pray_id` | Both required by the model. |
 | `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. |
 
-The API keeps one answer per user and service: a second answer updates the first. No database constraint enforces it.
+The API keeps one answer per user and service: a second answer updates the first, also when two answers arrive at the same moment (each takes a lock on the user and the service while it looks for the answer and saves). No database constraint enforces it: rows written before may repeat a pair.
 
 ### `depot_files`
 

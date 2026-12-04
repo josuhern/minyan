@@ -28,20 +28,25 @@ class MinyanimsController < ApplicationController
     pray = Pray.find_by(id: minyanim_params[:pray_id])
     authorize! pray.nil? || current_user.member_of?(pray.synagogue_id)
 
-    existing = Minyanim.find_by(user_id: current_user.id, pray_id: minyanim_params[:pray_id])
-    if existing
-      if existing.update(minyanim_params)
-        render json: existing
+    # One answer per member and pray, also when two answers arrive at once (Minyanim.lock_answer). A pray
+    # that does not exist takes no lock: a new answer to it is refused.
+    Minyanim.transaction do
+      Minyanim.lock_answer(current_user.id, pray.id) if pray
+      existing = Minyanim.find_by(user_id: current_user.id, pray_id: minyanim_params[:pray_id])
+      if existing
+        if existing.update(minyanim_params)
+          render json: existing
+        else
+          render json: existing.errors, status: :unprocessable_content
+        end
       else
-        render json: existing.errors, status: :unprocessable_content
-      end
-    else
-      @minyanim = Minyanim.new(minyanim_params)
+        @minyanim = Minyanim.new(minyanim_params)
 
-      if @minyanim.save
-        render json: @minyanim, status: :created, location: @minyanim
-      else
-        render json: @minyanim.errors, status: :unprocessable_content
+        if @minyanim.save
+          render json: @minyanim, status: :created, location: @minyanim
+        else
+          render json: @minyanim.errors, status: :unprocessable_content
+        end
       end
     end
   end
