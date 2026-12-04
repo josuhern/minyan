@@ -34,7 +34,8 @@ class AuthenticateUser
   # still the member's and they are still active. A password change, a password link, or a
   # deactivation that finished while the password was being checked ended every session already;
   # one started after it would survive them. While the row is locked, they wait for the session to
-  # be saved, and then end it.
+  # be saved, and then end it. A member deleted while the password was being checked is gone when
+  # the row is locked: the sign-in fails as for an unknown email.
   def self.start_session(user)
     checked_digest = user.password_digest
     session, refresh_token = User.transaction do
@@ -44,6 +45,8 @@ class AuthenticateUser
     return failure(INVALID) unless session
 
     Result.new(session: session, refresh_token: refresh_token, errors: {})
+  rescue ActiveRecord::RecordNotFound
+    failure(INVALID)
   end
 
   def self.failure(errors) = Result.new(session: nil, refresh_token: nil, errors: errors)

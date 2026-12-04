@@ -38,7 +38,7 @@ class PasswordRacesTest < ActionDispatch::IntegrationTest
 
   teardown do
     PauseInChoosePassword.barrier = nil
-    @member.destroy!
+    User.where(id: @member.id).destroy_all
     Session.delete_all
   end
 
@@ -55,14 +55,14 @@ class PasswordRacesTest < ActionDispatch::IntegrationTest
   end
 
   # Signs in with the password the member has now, and holds that sign-in after the password check
-  # while the block runs in another request. Returns the sign-in's status.
+  # while the block runs in another request. Returns the sign-in's response.
   def sign_in_held_during
     pause = { checked: Concurrent::Event.new, resume: Concurrent::Event.new }
     sign_in = Thread.new do
       Thread.current[:pause_after_authenticate] = pause
       visitor = open_session
       visitor.post "/authenticate", params: { email: @member.email, password: PASSWORD }, as: :json
-      visitor.response.status
+      visitor.response
     end
     assert pause[:checked].wait(5), "the sign-in did not check the password"
     yield
@@ -73,41 +73,56 @@ class PasswordRacesTest < ActionDispatch::IntegrationTest
   test "a sign-in that checked the old password before a password change starts no session" do
     device = auth_headers(@member)
 
-    status = sign_in_held_during do
+    sign_in = sign_in_held_during do
       changer = open_session
       changer.post "/updatePassword", params: { current_password: PASSWORD, new_password: "a-new-choice" },
                                       headers: device, as: :json
       assert_equal 204, changer.response.status
     end
 
-    assert_equal 401, status
+    assert_equal 401, sign_in.status
     assert_equal 1, @member.sessions.count
   end
 
   test "a sign-in that checked the old password before a password link was used starts no session" do
     token = @member.password_link_token
 
-    status = sign_in_held_during do
+    sign_in = sign_in_held_during do
       visitor = open_session
       visitor.post "/setPassword", params: { token: token, password: "a-new-choice" }, as: :json
       assert_equal 204, visitor.response.status
     end
 
-    assert_equal 401, status
+    assert_equal 401, sign_in.status
     assert_equal 0, @member.sessions.count
   end
 
   test "a sign-in that checked the password before the member was deactivated starts no session" do
     admin = auth_headers(users(:admin))
 
-    status = sign_in_held_during do
+    sign_in = sign_in_held_during do
       visitor = open_session
       visitor.put "/users/#{@member.id}", params: { user: { active: false } }, headers: admin, as: :json
       assert_equal 200, visitor.response.status
     end
 
-    assert_equal 401, status
+    assert_equal 401, sign_in.status
     assert_equal 0, @member.sessions.count
+  end
+
+  test "a sign-in that checked the password before the member was deleted answers invalid credentials" do
+    admin = auth_headers(users(:admin))
+
+    sign_in = sign_in_held_during do
+      visitor = open_session
+      visitor.delete "/users/#{@member.id}", headers: admin
+      assert_equal 204, visitor.response.status
+    end
+
+    assert_equal 401, sign_in.status
+    assert_equal({ "error" => { "user_authentication" => "invalid credentials" } }, JSON.parse(sign_in.body))
+    assert_not User.exists?(@member.id)
+    assert_equal 0, Session.where(user_id: @member.id).count
   end
 
   test "a password link works once when two requests use it at the same moment" do
