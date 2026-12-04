@@ -39,6 +39,13 @@ class User < ApplicationRecord
   # Deactivating a member ends their sessions at once.
   after_update -> { sessions.delete_all }, if: -> { saved_change_to_active? && !active }
 
+  # A deletion locks the member's row before it deletes the member's sessions and answers, in the
+  # order of every write that ends the member's sessions (a deactivation, a password change, a password
+  # chosen through a link: the row, then the sessions). In the other order each would wait for the
+  # other, and the database would abort one. A write that waited finds the member gone. A member
+  # already deleted by another request has nothing to lock, and its deletion goes on as before.
+  before_destroy -> { self.class.where(id: id).lock.pluck(:id) }, prepend: true
+
   # A password link dies when the password changes (the salt changes), a newer link is sent, or the
   # email changes (a link mailed to a mistyped address must not open the corrected account).
   generates_token_for :invitation, expires_in: INVITATION_EXPIRES_IN do

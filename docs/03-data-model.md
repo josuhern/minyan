@@ -31,7 +31,7 @@ Has many users and services; deleting a synagogue deletes both.
 | `password_link_sent_at` | When the last password link was sent. Sending a new one cancels the older links. Never returned by the API. |
 | `active` | A user who is not active cannot sign in, and deactivating one ends their sessions at once. |
 
-Deleting a user deletes their answers and their sessions.
+Deleting a user deletes their answers and their sessions. It locks the user's row first, as a deactivation or a password change does before it ends the user's sessions, so one sent at the same moment waits for the other: sent after the deletion, it finds no user.
 
 ### `sessions`
 
