@@ -26,6 +26,7 @@ class User < ApplicationRecord
   # in any case. An account keeps the email it has, whatever its form, while the email does not change.
   before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
   before_validation :lock_email, if: :email_checked?
+  before_validation :lock_synagogue_and_user_type
   validates :email, presence: true, if: :email_checked?
   # 254 is the longest address mail can carry (RFC 5321); a much longer one would not fit the email index.
   validates :email, length: { maximum: 254 }, if: :email_checked?
@@ -143,6 +144,23 @@ class User < ApplicationRecord
 
       sql = self.class.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?, hashtext(LOWER(?)))", EMAIL_LOCK, email ])
       self.class.with_connection { it.execute(sql) }
+    end
+
+    # The users table has no foreign keys. A synagogue or user type deleted while a member is written
+    # into it would leave the member without one: the deletion destroys the members it finds, and then
+    # its row. A new member, and one moved to another synagogue or user type, holds a key-share lock on
+    # that row until its transaction ends (validation runs inside the transaction of the save), and the
+    # deletion first locks the row it deletes (Synagogue, UserType). Whichever locks first, the other
+    # waits: the deletion then finds the member and destroys it, or the write finds the row gone and the
+    # association's validation answers "must exist". A record given as an object would be trusted by that
+    # validation, so it is read again by its id. Synagogue before user type, always.
+    def lock_synagogue_and_user_type
+      { synagogue: Synagogue, user_type: UserType }.each do |name, model|
+        id = self[:"#{name}_id"]
+        next if id.nil? || !(new_record? || will_save_change_to_attribute?(:"#{name}_id"))
+
+        association(name).reset unless model.where(id: id).lock("FOR KEY SHARE").exists?
+      end
     end
 
     def password_link_state

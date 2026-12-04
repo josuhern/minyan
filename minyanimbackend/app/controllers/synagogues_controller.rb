@@ -21,12 +21,14 @@ class SynagoguesController < ApplicationController
     admin = User.new(registration.slice(*UsersController::PROFILE_FIELDS))
     admin.assign_attributes(synagogue: synagogue, user_type: UserType.find_by(name: UserType::ADMIN), active: true)
 
-    Synagogue.transaction do
+    # The session starts in the transaction of the save, as in UsersController#register.
+    session, refresh_token = Synagogue.transaction do
       synagogue.save!
       admin.choose_password(registration[:password]) || raise(ActiveRecord::RecordInvalid, admin)
+      Session.start(admin)
     end
     AccountMailer.welcome(admin).deliver_now
-    render json: { synagogue: synagogue, **session_tokens(*Session.start(admin)) }, status: :created, location: synagogue
+    render json: { synagogue: synagogue, **session_tokens(session, refresh_token) }, status: :created, location: synagogue
   rescue ActiveRecord::RecordInvalid => e
     render json: e.record.errors, status: :unprocessable_content
   end

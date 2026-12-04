@@ -122,9 +122,15 @@ class UsersController < ApplicationController
       @user.user_type = UserType.find_by(name: UserType::USER)
       @user.active = true
 
-      if @user.choose_password(registration[:password])
+      # The session starts in the transaction of the save: a deletion of the synagogue or the user type
+      # that waits for it (User#lock_synagogue_and_user_type) then ends the session with the member.
+      session, refresh_token = User.transaction do
+        @user.choose_password(registration[:password]) ? Session.start(@user) : raise(ActiveRecord::Rollback)
+      end
+
+      if session
         AccountMailer.welcome(@user).deliver_now
-        render json: session_tokens(*Session.start(@user)), status: :created
+        render json: session_tokens(session, refresh_token), status: :created
       else
         render json: @user.errors, status: :unprocessable_content
       end
