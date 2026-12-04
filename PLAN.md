@@ -106,8 +106,8 @@ From Release 3 on, a milestone changes the API, the web app, and both native app
 
 ## Risks
 
-- Milestone 2 ends every open session once, and accounts that still use the initial password are forced to change it.
-- Milestone 3 replaces every route at once. The web app and the API are deployed together, but any copy of the hybrid app still installed stops working that day, months before the native apps of Release 2 exist. The preparation pass of Milestone 3 must say what those users are told.
+- Milestone 2 ends every open session once. Accounts that still use the initial password cannot sign in until they open a link sent to their email, so mail delivery in production must work on that day. Installed copies of the hybrid app stop working at that deployment, months before the native apps of Release 2 exist; their users use the web app in the phone's browser meanwhile.
+- Milestone 3 replaces every route at once. The web app and the API are deployed together.
 - Between Milestone 4 and Milestone 6 the only reminder is email: SMS from the hybrid app is gone and push does not exist yet.
 - Charging synagogues that use the product free today may lose them. What happens to them is decided in the preparation pass of Milestone 12.
 - SMS from the server costs money per message; a mistake in who may send, or how often, is paid in cash.
