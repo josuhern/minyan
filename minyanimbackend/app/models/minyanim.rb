@@ -9,6 +9,13 @@ class Minyanim < ApplicationRecord
 
   before_validation :lock_user_and_pray
 
+  STATUSES = [ 1, 2, 3 ].freeze
+
+  # A status is checked as it was sent, so 1.5 is not taken for 1. A stored answer keeps whatever
+  # status it has while no new one is given.
+  validates :status, numericality: { only_integer: true }, if: :status_checked?
+  validates :status, inclusion: { in: STATUSES }, if: -> { status_checked? && errors[:status].none? }
+
   # A member has one answer per pray, but the table has no unique index on user_id and pray_id (rows
   # written before the API kept one answer may repeat a pair). Two answers sent at the same moment
   # would both find none and both insert one. Whoever looks for the answer first takes this lock on
@@ -20,6 +27,8 @@ class Minyanim < ApplicationRecord
   end
 
   private
+    def status_checked? = new_record? || status_came_from_user?
+
     # The minyanims table has no foreign keys. A member or a service deleted while an answer is written
     # to it would leave the answer behind: the deletion destroys the answers it finds, and then its row.
     # A new answer, and one given another member or service, holds a key-share lock on its member and

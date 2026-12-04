@@ -75,7 +75,7 @@ Deleting a service deletes its answers.
 | Column | Notes |
 |---|---|
 | `user_id`, `pray_id` | Both required by the model, and must exist when the answer is written. The table has no foreign keys: an answer's save holds a key-share lock on its user and its service, and deleting either first locks the row it deletes. A deletion then destroys an answer saved first; an answer saved after it answers `must exist`. Rows that already lack one are left as they are. |
-| `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. |
+| `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. A new answer, and a status that is sent, must be one of these integers (otherwise 422); a row stored with another value is read as it is, and keeps it while no new status is sent. |
 
 The API keeps one answer per user and service: a second answer updates the first, also when two answers arrive at the same moment (each takes a lock on the user and the service while it looks for the answer and saves). No database constraint enforces it: rows written before may repeat a pair.
 
