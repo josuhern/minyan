@@ -18,9 +18,14 @@ class User < ApplicationRecord
   NOT_IN_EMAIL = '@\s\p{Z}\p{C}\p{Default_Ignorable_Code_Point}'.freeze
   EMAIL_FORMAT = /\A[^#{NOT_IN_EMAIL}]+@[^#{NOT_IN_EMAIL}]+\z/
 
+  # The first key of the lock lock_email takes, which keeps its locks apart from any other advisory
+  # lock of the database.
+  EMAIL_LOCK = 0x55534552 # "USER"
+
   # A new account, and one whose email changes, needs a well-formed email that no other account has
   # in any case. An account keeps the email it has, whatever its form, while the email does not change.
   before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
+  before_validation :lock_email, if: :email_checked?
   validates :email, presence: true, if: :email_checked?
   # 254 is the longest address mail can carry (RFC 5321); a much longer one would not fit the email index.
   validates :email, length: { maximum: 254 }, if: :email_checked?
@@ -127,6 +132,18 @@ class User < ApplicationRecord
 
   private
     def email_checked? = new_record? || will_save_change_to_email?
+
+    # The unique index on users.email compares exact emails: two requests that give one email in two
+    # letter cases to two accounts at the same moment would both pass the uniqueness validation. Each
+    # takes a lock on the lower-cased email until its transaction ends (validation runs inside the
+    # transaction of the save), so the second waits until the first has saved, and then finds the
+    # email taken. A NUL byte cannot reach the database; such an email has its error already.
+    def lock_email
+      return unless email.is_a?(String) && email.present? && !email.include?("\0")
+
+      sql = self.class.sanitize_sql_array([ "SELECT pg_advisory_xact_lock(?, hashtext(LOWER(?)))", EMAIL_LOCK, email ])
+      self.class.with_connection { it.execute(sql) }
+    end
 
     def password_link_state
       [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6), Digest::SHA256.hexdigest(email.to_s).first(16) ]
