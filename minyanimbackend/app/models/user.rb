@@ -37,6 +37,28 @@ class User < ApplicationRecord
     find_by_token_for(:invitation, token) || find_by_token_for(:password_reset, token)
   end
 
+  # The member with this email, or nil when the email is not a string or holds a NUL byte, which no
+  # stored email does (the database cannot store one).
+  def self.find_by_email(email)
+    return unless email.is_a?(String) && !email.include?("\0")
+
+    find_by(email: email)
+  end
+
+  # bcrypt cannot hash a NUL byte. Such a password is kept unhashed, and validation refuses it.
+  def password=(value)
+    return super unless value.is_a?(String) && value.include?("\0")
+
+    @password = value
+  end
+
+  # No stored password holds a NUL byte, and bcrypt raises on one.
+  def authenticate(password)
+    return false if password.is_a?(String) && password.include?("\0")
+
+    super
+  end
+
   # A member who never chose a password: added by an administrator, or still on the initial password.
   def invited? = password_set_at.nil?
 
@@ -88,6 +110,12 @@ class User < ApplicationRecord
 
     def password_is_not_guessable
       return if password.nil?
+
+      if password.include?("\0")
+        # The digest is missing only because this password cannot be hashed.
+        errors.delete(:password, :blank)
+        return errors.add(:password, "cannot contain a null character")
+      end
 
       errors.add(:password, "cannot be #{INITIAL_PASSWORD}") if password == INITIAL_PASSWORD
       errors.add(:password, "cannot be your email") if email.present? && password.casecmp?(email)

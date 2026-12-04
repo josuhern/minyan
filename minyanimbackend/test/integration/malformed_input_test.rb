@@ -1,0 +1,73 @@
+require "test_helper"
+
+# Input no form sends (an email that is an object, a NUL byte in a password or an email) is refused
+# like any other bad input, never with a server error.
+class MalformedInputTest < ActionDispatch::IntegrationTest
+  WITH_NUL = "pass\u0000word1".freeze
+  REFUSED_SIGN_IN = { "error" => { "user_authentication" => "invalid credentials" } }.freeze
+
+  test "sign-in refuses an email that is not a string or holds a NUL byte, as invalid credentials" do
+    [ { "a" => "b" }, [ "ana@example.com" ], "ana\u0000@example.com" ].each do |email|
+      post "/authenticate", params: { email: email, password: PASSWORD }, as: :json
+
+      assert_response :unauthorized
+      assert_equal REFUSED_SIGN_IN, json
+    end
+  end
+
+  test "sign-in refuses a password with a NUL byte the same way for a known and an unknown email" do
+    [ "ana@example.com", "nobody@example.com" ].each do |email|
+      post "/authenticate", params: { email: email, password: WITH_NUL }, as: :json
+
+      assert_response :unauthorized
+      assert_equal REFUSED_SIGN_IN, json
+    end
+  end
+
+  test "forgotPassword answers 204 and sends nothing for an email that is not a string or holds a NUL byte" do
+    assert_no_emails do
+      [ { "a" => "b" }, [ "ana@example.com" ], "ana\u0000@example.com" ].each do |email|
+        post "/forgotPassword", params: { email: email }, as: :json
+
+        assert_response :no_content
+      end
+    end
+  end
+
+  test "a password with a NUL byte is a validation error on every route that sets one" do
+    post "/forgotPassword", params: { email: "ana@example.com" }, as: :json
+    token = mailed_password_link_token
+    post "/setPassword", params: { token: token, password: WITH_NUL }, as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "password" => [ "cannot contain a null character" ] }, json)
+
+    assert_no_difference %w[ User.count Synagogue.count ] do
+      post "/users", params: { user: { name: "Eli", lastname: "Stern", email: "eli@example.com", password: WITH_NUL,
+                                       synagogue_id: synagogues(:island).id } }, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "password" => [ "cannot contain a null character" ] }, json)
+
+      post "/registerSynagogue", params: { synagogue: { name: "Ohel" },
+                                           user: { name: "Eli", lastname: "Stern", email: "eli@example.com", password: WITH_NUL } }, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "password" => [ "cannot contain a null character" ] }, json)
+    end
+
+    headers = auth_headers(users(:member))
+    post "/updatePassword", params: { current_password: PASSWORD, new_password: WITH_NUL }, headers: headers, as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "password" => [ "cannot contain a null character" ] }, json)
+
+    assert users(:member).reload.authenticate(PASSWORD)
+    post "/setPassword", params: { token: token, password: "a good one" }, as: :json
+    assert_response :no_content
+  end
+
+  test "a current password with a NUL byte is incorrect" do
+    post "/updatePassword", params: { current_password: WITH_NUL, new_password: "a good one" },
+                            headers: auth_headers(users(:member)), as: :json
+
+    assert_response :unprocessable_content
+    assert_equal({ "current_password" => [ "is incorrect" ] }, json)
+  end
+end

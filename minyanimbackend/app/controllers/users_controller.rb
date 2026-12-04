@@ -41,7 +41,7 @@ class UsersController < ApplicationController
 
   # POST /forgotPassword — the same answer whether the email has an account or not.
   def forgot_password
-    user = User.find_by(email: params[:email])
+    user = User.find_by_email(params[:email])
     AccountMailer.password_link(user, user.password_link_token).deliver_now if user&.active
     head :no_content
   end

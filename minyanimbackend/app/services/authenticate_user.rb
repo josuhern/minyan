@@ -15,7 +15,7 @@ class AuthenticateUser
   end
 
   def self.call(email, password)
-    user = User.find_by(email: email)
+    user = User.find_by_email(email)
     return failure(INVALID) unless user&.active && user.authenticate(password.to_s)
 
     if user.invited?
