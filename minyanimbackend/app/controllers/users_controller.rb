@@ -103,6 +103,10 @@ class UsersController < ApplicationController
     else
       render json: @user.errors, status: :unprocessable_content
     end
+  rescue ActiveRecord::RecordNotFound
+    # Moved out of a synagogue or user type that was deleted meanwhile, with the member
+    # (User#lock_synagogue_and_user_type).
+    render_not_found("User not found")
   end
 
   # DELETE /users/1

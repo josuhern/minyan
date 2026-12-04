@@ -171,4 +171,64 @@ class DeletionRacesTest < ActionDispatch::IntegrationTest
     assert_equal user_types(:user).id, member.reload.user_type_id
     assert_every_member_has_a_synagogue_and_a_user_type
   end
+
+  # A member moved out of the synagogue or user type that is being deleted: the move, once checked,
+  # keeps the member out of the deletion, or the deletion, once started, takes the member and the
+  # move answers that the member is not found.
+  def member_of(synagogue, user_type)
+    User.create!(name: "Ora", lastname: "Tal", email: "ora@race.test", password: PASSWORD, active: true,
+                 password_set_at: Time.current, user_type: user_type, synagogue: synagogue)
+  end
+
+  test "a member moved out by Root, held after the checks, while Root deletes the synagogue: the member stays in the new one" do
+    member = member_of(@ohel, user_types(:user))
+
+    write, deletion = held_while([ :put, "/users/#{member.id}", { params: { user: { synagogue_id: synagogues(:beth_shalom).id } },
+                                                                  headers: @root, hold: :after_validation } ],
+                                 [ :delete, "/synagogues/#{@ohel.id}", { headers: @root } ])
+
+    assert_equal [ 200, 204 ], [ write.status, deletion.status ]
+    assert_not Synagogue.exists?(@ohel.id)
+    assert_equal synagogues(:beth_shalom).id, member.reload.synagogue_id
+    assert_every_member_has_a_synagogue_and_a_user_type
+  end
+
+  test "a deletion of a synagogue held before its row is deleted: a member moved out of it is not found" do
+    member = member_of(@ohel, user_types(:user))
+
+    deletion, write = held_while([ :delete, "/synagogues/#{@ohel.id}", { headers: @root, hold: :before_deleting_row } ],
+                                 [ :put, "/users/#{member.id}", { params: { user: { synagogue_id: synagogues(:beth_shalom).id } },
+                                                                  headers: @root } ])
+
+    assert_equal [ 204, 404 ], [ deletion.status, write.status ]
+    assert_equal({ "error" => "User not found" }, JSON.parse(write.body))
+    assert_not User.exists?(member.id)
+    assert_every_member_has_a_synagogue_and_a_user_type
+  end
+
+  test "a member given another user type by an Admin, held after the checks, while Root deletes the old one: the member stays" do
+    member = member_of(synagogues(:beth_shalom), @gabbai)
+
+    write, deletion = held_while([ :put, "/users/#{member.id}", { params: { user: { user_type_id: user_types(:user).id } },
+                                                                  headers: @admin, hold: :after_validation } ],
+                                 [ :delete, "/user_types/#{@gabbai.id}", { headers: @root } ])
+
+    assert_equal [ 200, 204 ], [ write.status, deletion.status ]
+    assert_not UserType.exists?(@gabbai.id)
+    assert_equal user_types(:user).id, member.reload.user_type_id
+    assert_every_member_has_a_synagogue_and_a_user_type
+  end
+
+  test "a deletion of a user type held before its row is deleted: a member given another one is not found" do
+    member = member_of(synagogues(:beth_shalom), @gabbai)
+
+    deletion, write = held_while([ :delete, "/user_types/#{@gabbai.id}", { headers: @root, hold: :before_deleting_row } ],
+                                 [ :put, "/users/#{member.id}", { params: { user: { user_type_id: user_types(:user).id } },
+                                                                  headers: @admin } ])
+
+    assert_equal [ 204, 404 ], [ deletion.status, write.status ]
+    assert_equal({ "error" => "User not found" }, JSON.parse(write.body))
+    assert_not User.exists?(member.id)
+    assert_every_member_has_a_synagogue_and_a_user_type
+  end
 end

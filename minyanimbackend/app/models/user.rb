@@ -147,20 +147,28 @@ class User < ApplicationRecord
     end
 
     # The users table has no foreign keys. A synagogue or user type deleted while a member is written
-    # into it would leave the member without one: the deletion destroys the members it finds, and then
-    # its row. A new member, and one moved to another synagogue or user type, holds a key-share lock on
-    # that row until its transaction ends (validation runs inside the transaction of the save), and the
-    # deletion first locks the row it deletes (Synagogue, UserType). Whichever locks first, the other
-    # waits: the deletion then finds the member and destroys it, or the write finds the row gone and the
-    # association's validation answers "must exist". A record given as an object would be trusted by that
-    # validation, so it is read again by its id. Synagogue before user type, always.
+    # into it or out of it would leave the member without one, or lose the member: the deletion destroys
+    # the members it finds, and then its row. A new member, and one moved to another synagogue or user
+    # type, holds a key-share lock on that row, and on the one it leaves, until its transaction ends
+    # (validation runs inside the transaction of the save); the deletion first locks the row it deletes
+    # (Synagogue, UserType). Whichever locks first, the other waits. A deletion that waited finds the
+    # member where the write put it: it destroys a member written into its row, and not one moved out.
+    # A write that waited finds the row gone: written into it, the association's validation answers
+    # "must exist"; moved out of it, the member was destroyed with it, and the write raises
+    # RecordNotFound. A record given as an object would be trusted by that validation, so it is read
+    # again by its id. Synagogues before user types, and each by id, always.
     def lock_synagogue_and_user_type
+      moved_out = false
       { synagogue: Synagogue, user_type: UserType }.each do |name, model|
-        id = self[:"#{name}_id"]
-        next if id.nil? || !(new_record? || will_save_change_to_attribute?(:"#{name}_id"))
+        attribute = :"#{name}_id"
+        next unless new_record? || will_save_change_to_attribute?(attribute)
 
-        association(name).reset unless model.where(id: id).lock("FOR KEY SHARE").exists?
+        left = attribute_in_database(attribute) if persisted?
+        model.where(id: [ self[attribute], left ].compact).order(:id).lock("FOR KEY SHARE").pluck(:id)
+        moved_out ||= !left.nil?
+        association(name).reset unless self[attribute].nil? || model.exists?(self[attribute])
       end
+      raise ActiveRecord::RecordNotFound.new("User not found", self.class.name, :id, id) if moved_out && !self.class.exists?(id)
     end
 
     def password_link_state
