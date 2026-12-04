@@ -26,10 +26,15 @@ export class UserEdit implements OnInit {
   readonly id = input.required<string>();
   protected readonly user = signal<User | null>(null);
   protected readonly sendingLink = signal(false);
+  /** The email the API holds, where a link goes; the form's field may hold an unsaved one. */
+  private savedEmail = '';
 
   ngOnInit(): void {
     this.api.user(this.id()).subscribe({
-      next: (user) => this.user.set(user),
+      next: (user) => {
+        this.savedEmail = user?.email ?? '';
+        this.user.set(user);
+      },
       error: (error) => {
         this.alerts.add('danger', SOMETHING_WENT_WRONG);
         console.info(error);
@@ -39,7 +44,8 @@ export class UserEdit implements OnInit {
 
   protected update(form: NgForm, user: User): void {
     this.api.updateUser(user).subscribe({
-      next: () => {
+      next: (saved) => {
+        this.savedEmail = saved.email;
         form.form.markAsPristine();
         this.alerts.add('success', 'Success! User updated');
       },
@@ -54,11 +60,12 @@ export class UserEdit implements OnInit {
 
   /** Mails the member an invitation (if invited) or a link to choose a new password. */
   protected sendPasswordLink(user: User): void {
+    const to = this.savedEmail;
     this.sendingLink.set(true);
     this.api.sendPasswordLink(user.id).subscribe({
       next: () => {
         this.sendingLink.set(false);
-        this.alerts.add('success', `Link sent to ${user.email}`);
+        this.alerts.add('success', `Link sent to ${to}`);
       },
       error: (error) => {
         this.sendingLink.set(false);

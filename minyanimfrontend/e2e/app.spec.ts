@@ -229,8 +229,15 @@ test('an Admin adds a member, who shows as invited, and resends the invitation',
 
   await row.getByRole('link', { name: 'Edit' }).click();
   await expect(page.locator('#password')).toHaveCount(0);
+  // The link goes to the saved email, not to one typed in the form and not saved.
+  await page.locator('#email').fill('ira.fixed.e2e@example.com');
   await page.getByRole('button', { name: 'Resend invitation' }).click();
   await expect(page.getByText('Link sent to ira.e2e@example.com')).toBeVisible();
+  await expect(page.getByText('Link sent to ira.fixed.e2e@example.com')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save' }).click();
+  await expect(page.getByText('Success! User updated')).toBeVisible();
+  await page.getByRole('button', { name: 'Resend invitation' }).click();
+  await expect(page.getByText('Link sent to ira.fixed.e2e@example.com')).toBeVisible();
 
   await goTo(page, '#/dashboard/usuariosLista');
   await page
