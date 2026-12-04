@@ -45,8 +45,8 @@ class User < ApplicationRecord
   # other, and the database would abort one. A write that waited finds the member gone. An answer
   # written at the same moment waits, or is waited for and destroyed with the others
   # (Minyanim#lock_user_and_pray). A member already deleted by another request has nothing to lock,
-  # and its deletion goes on as before.
-  before_destroy -> { self.class.where(id: id).lock.pluck(:id) }, prepend: true
+  # and its deletion goes on as before. The member's answers are locked next (Minyanim.lock_for_deletion).
+  before_destroy -> { self.class.where(id: id).lock.pluck(:id); Minyanim.lock_for_deletion(minyanims) }, prepend: true
 
   # A password link dies when the password changes (the salt changes), a newer link is sent, or the
   # email changes (a link mailed to a mistyped address must not open the corrected account).

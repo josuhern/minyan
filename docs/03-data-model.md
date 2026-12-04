@@ -11,13 +11,15 @@ What exists today, from `minyanimbackend/db/schema.rb`. Update this page in the 
 | `name`, `address`, `phone` | Text. Nothing is required by the database. |
 | `message` | The synagogue's default reminder message. |
 
-Has many users and services; deleting a synagogue deletes both. The deletion locks the synagogue, then its users, then its services, before it deletes any of them.
+Has many users and services; deleting a synagogue deletes both. The deletion locks the synagogue, then its users, then its services, then every answer of those users or to those services, before it deletes any of them.
 
 ### `user_types`
 
 | Column | Notes |
 |---|---|
 | `name` | Unique. The code relies on three names: `Root`, `Admin`, `User`. A new or changed name has at most 255 characters; a user type keeps a longer one while it does not change. |
+
+Deleting a user type deletes its users. The deletion locks the user type, then its users, then all their answers, before it deletes any of them.
 
 ### `users`
 
@@ -31,7 +33,7 @@ Has many users and services; deleting a synagogue deletes both. The deletion loc
 | `password_link_sent_at` | When the last password link was sent. Sending a new one cancels the older links. Never returned by the API. |
 | `active` | A user who is not active cannot sign in, and deactivating one ends their sessions at once. |
 
-Deleting a user deletes their answers and their sessions. It locks the user's row first, as a deactivation or a password change does before it ends the user's sessions, so one sent at the same moment waits for the other: sent after the deletion, it finds no user.
+Deleting a user deletes their answers and their sessions. It locks the user's row first, as a deactivation or a password change does before it ends the user's sessions, so one sent at the same moment waits for the other: sent after the deletion, it finds no user (404). The user's answers are locked next, all at once.
 
 ### `sessions`
 
@@ -68,7 +70,7 @@ Rows exist from the fix of issue #3 on; for sessions open before it, only the to
 | `special` | Marks a special service. |
 | `date` | Date and time of the service, stored in UTC. |
 
-Deleting a service deletes its answers.
+Deleting a service deletes its answers. It locks the service, then all its answers, before it deletes any of them.
 
 ### `minyanims` (answers)
 
@@ -76,6 +78,8 @@ Deleting a service deletes its answers.
 |---|---|
 | `user_id`, `pray_id` | Both required by the model, and must exist when the answer is written. The table has no foreign keys: an answer's save holds a key-share lock on its user and its service, and deleting either first locks the row it deletes. A deletion then destroys an answer saved first; an answer saved after it answers `must exist`. Rows that already lack one are left as they are. |
 | `status` | 1 = I will be there, 2 = available, if needed, 3 = not available. A new answer, and a status that is sent, must be one of these integers (otherwise 422); a row stored with another value is read as it is, and keeps it while no new status is sent. |
+
+Every deletion that deletes answers locks all of them at once, in the order of their ids, before it deletes any: two deletions that share answers (a user type's or a synagogue's and a service's) then take them in one order, and the second waits for the first instead of the database aborting one.
 
 The API keeps one answer per user and service: a second answer updates the first, also when two answers arrive at the same moment (each takes a lock on the user and the service while it looks for the answer and saves). No database constraint enforces it: rows written before may repeat a pair.
 

@@ -6,8 +6,9 @@ class Pray < ApplicationRecord
 
   # Locked before the answers are destroyed: an answer written to it at the same moment waits, or is
   # waited for and destroyed with the others (Minyanim#lock_user_and_pray). A service already deleted
-  # by another request has nothing to lock, and its deletion goes on as before.
-  before_destroy -> { self.class.where(id: id).lock.pluck(:id) }, prepend: true
+  # by another request has nothing to lock, and its deletion goes on as before. Its answers are locked
+  # next (Minyanim.lock_for_deletion).
+  before_destroy -> { self.class.where(id: id).lock.pluck(:id); Minyanim.lock_for_deletion(minyanims) }, prepend: true
 
   private
     # The prays table has no foreign keys. A synagogue deleted while a service is written into it or

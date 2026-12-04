@@ -53,7 +53,7 @@ class AnswerDeletionRacesTest < ActionDispatch::IntegrationTest
   end
 
   # Sends the request from its own thread, held at the point given, if any. Returns the thread, whose
-  # value is the response.
+  # value is the response, or the error the request raised.
   def request_in_thread(method, path, params: nil, headers: {}, hold: nil)
     pause = { reached: Concurrent::Event.new, resume: Concurrent::Event.new }
     thread = Thread.new do
@@ -61,6 +61,8 @@ class AnswerDeletionRacesTest < ActionDispatch::IntegrationTest
       visitor = open_session
       visitor.public_send(method, path, params: params, headers: headers, as: :json)
       visitor.response
+    rescue => error
+      error
     end
     [ thread, pause ]
   end
@@ -136,6 +138,52 @@ class AnswerDeletionRacesTest < ActionDispatch::IntegrationTest
 
     assert_equal [ 204, 204 ], [ deletion.status, other.status ]
     assert_not Synagogue.exists?(ohel.id)
+    assert_not Pray.exists?(@pray.id)
+    assert_every_answer_has_a_service_and_a_member
+  ensure
+    Synagogue.where(id: ohel).destroy_all
+  end
+
+  # A deletion that destroys several members destroys their answers member by member; the deletion of
+  # a service destroys its answers in another order. Two members, the second of whom answered first.
+  def two_members_answering(user_type: user_types(:user), synagogue: synagogues(:beth_shalom))
+    first, second = %w[ eva tom ].map do |name|
+      User.create!(name: name, lastname: "Bar", email: "#{name}@race.test", password: PASSWORD, active: true,
+                   password_set_at: Time.current, user_type: user_type, synagogue: synagogue)
+    end
+    Minyanim.create!(user: second, pray: @pray, status: 1)
+    Minyanim.create!(user: first, pray: @pray, status: 1)
+    [ first, second ]
+  end
+
+  test "a deletion of a user type held after a member's answers are deleted, while an Admin deletes a service: both end" do
+    gabbai = UserType.create!(name: "Gabbai")
+    members = two_members_answering(user_type: gabbai)
+    root = auth_headers(users(:root))
+
+    deletion, other = held_while([ :delete, "/user_types/#{gabbai.id}", { headers: root, hold: :answered_row_before_deleting } ],
+                                 [ :delete, "/prays/#{@pray.id}", { headers: @admin } ])
+
+    assert_equal [ 204, 204 ], [ deletion, other ].map { it.try(:status) || it.class }
+    assert_not UserType.exists?(gabbai.id)
+    assert_not User.exists?(id: members)
+    assert_not Pray.exists?(@pray.id)
+    assert_every_answer_has_a_service_and_a_member
+  ensure
+    UserType.where(id: gabbai).destroy_all
+  end
+
+  test "a deletion of a synagogue held after a member's answers are deleted, while an Admin deletes a service of another: both end" do
+    ohel = Synagogue.create!(name: "Ohel")
+    members = two_members_answering(synagogue: ohel)
+    root = auth_headers(users(:root))
+
+    deletion, other = held_while([ :delete, "/synagogues/#{ohel.id}", { headers: root, hold: :answered_row_before_deleting } ],
+                                 [ :delete, "/prays/#{@pray.id}", { headers: @admin } ])
+
+    assert_equal [ 204, 204 ], [ deletion, other ].map { it.try(:status) || it.class }
+    assert_not Synagogue.exists?(ohel.id)
+    assert_not User.exists?(id: members)
     assert_not Pray.exists?(@pray.id)
     assert_every_answer_has_a_service_and_a_member
   ensure

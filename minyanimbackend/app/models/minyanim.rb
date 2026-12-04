@@ -26,6 +26,14 @@ class Minyanim < ApplicationRecord
     with_connection { it.execute(sql) }
   end
 
+  # Answers a deletion destroys (a member's, a service's, or those of all the members and services of
+  # a user type or a synagogue) are locked all at once, by id, before it destroys any of them. Two
+  # deletions that destroy some of the same answers then take them in the same order, and the second
+  # waits for the first: destroyed one member or one service at a time, each in the order it found
+  # them, each deletion would wait for an answer the other had destroyed, and the database would abort
+  # one of them. Call it inside the transaction of the deletion, after the rows it deletes are locked.
+  def self.lock_for_deletion(answers) = answers.order(:id).lock.pluck(:id)
+
   private
     def status_checked? = new_record? || status_came_from_user?
 
