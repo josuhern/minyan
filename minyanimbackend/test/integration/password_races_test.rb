@@ -8,7 +8,7 @@ class PasswordRacesTest < ActionDispatch::IntegrationTest
   self.use_transactional_tests = false
 
   module PauseInChoosePassword
-    mattr_accessor :barrier
+    mattr_accessor :barrier, instance_accessor: false
 
     def choose_password(...)
       PauseInChoosePassword.barrier&.wait(1)

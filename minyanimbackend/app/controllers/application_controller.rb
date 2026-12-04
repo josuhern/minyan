@@ -9,8 +9,13 @@ class ApplicationController < ActionController::API
   before_action :authenticate_request
   attr_reader :current_session
 
-  rescue_from ActiveRecord::RecordNotUnique do
-    render json: { error: "has already been taken" }, status: :unprocessable_content
+  # Two requests that pass a uniqueness validation at the same moment meet the database's unique
+  # index. The second gets the model's error shape for the column, as if the validation had refused it
+  # (`{ "email": ["has already been taken"] }`).
+  rescue_from ActiveRecord::RecordNotUnique do |error|
+    column = error.message[/Key \((\w+)\)=/, 1]
+    render json: column ? { column => [ "has already been taken" ] } : { error: "has already been taken" },
+           status: :unprocessable_content
   end
 
   rescue_from Forbidden do
