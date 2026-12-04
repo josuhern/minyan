@@ -4,7 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Alerts } from './alerts';
 import { WITHOUT_SESSION } from './api';
-import { Auth, SESSION_KEY } from './auth';
+import { Auth, REFRESH_LOCK, REFRESH_SETTLE_MS, SESSION_KEY } from './auth';
 import { authInterceptor } from './auth.interceptor';
 
 const store = (auth_token: string, refresh_token: string) =>
@@ -92,11 +92,63 @@ describe('authInterceptor', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("waits for another tab's refresh that answered first but is not stored yet", () => {
+    vi.useFakeTimers();
+    try {
+      let answer: unknown;
+      http.get('/users').subscribe((body) => (answer = body));
+      backend.expectOne('/users').flush(null, UNAUTHORIZED);
+      backend.expectOne('/api/session/refresh').flush({ error: 'Not Authorized' }, UNAUTHORIZED);
+
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS / 2);
+      store('access-other-tab', 'refresh-other-tab'); // the other tab's answer reaches storage
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS);
+
+      const retry = backend.expectOne('/users');
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-other-tab');
+      retry.flush('ok');
+      expect(answer).toBe('ok');
+      expect(TestBed.inject(Auth).isLoggedIn()).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('where tabs can take turns, refreshes one tab at a time and uses what the tab before stored', async () => {
+    let release!: () => void;
+    const otherTab = new Promise<void>((resolve) => (release = resolve));
+    const request = vi.fn(async (_name: string, callback: () => Promise<unknown>) => {
+      await otherTab; // another tab holds the lock while it refreshes
+      return callback();
+    });
+    Object.defineProperty(navigator, 'locks', { value: { request }, configurable: true });
+    try {
+      let answer: unknown;
+      http.get('/users').subscribe((body) => (answer = body));
+      backend.expectOne('/users').flush(null, UNAUTHORIZED);
+      expect(request).toHaveBeenCalledWith(REFRESH_LOCK, expect.any(Function));
+
+      store('access-other-tab', 'refresh-other-tab');
+      release();
+      const retry = await vi.waitFor(() => backend.expectOne('/users'));
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-other-tab');
+      retry.flush('ok');
+      expect(answer).toBe('ok');
+      backend.expectNone('/api/session/refresh');
+    } finally {
+      delete (navigator as { locks?: unknown }).locks;
+    }
+  });
+
   it('signs out, goes home and asks to sign in again when the refresh is refused', () => {
+    vi.useFakeTimers();
     let status = 0;
     http.get('/users').subscribe({ error: (e) => (status = e.status) });
     backend.expectOne('/users').flush(null, UNAUTHORIZED);
     backend.expectOne('/api/session/refresh').flush({ error: 'Not Authorized' }, UNAUTHORIZED);
+    vi.advanceTimersByTime(REFRESH_SETTLE_MS);
+    vi.useRealTimers();
 
     expect(status).toBe(401);
     expect(TestBed.inject(Auth).isLoggedIn()).toBe(false);

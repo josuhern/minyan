@@ -1,7 +1,20 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, defer, finalize, map, of, share, throwError } from 'rxjs';
+import {
+  Observable,
+  catchError,
+  defer,
+  finalize,
+  firstValueFrom,
+  from,
+  map,
+  of,
+  share,
+  switchMap,
+  throwError,
+  timer,
+} from 'rxjs';
 import { Alerts } from './alerts';
 import { Api } from './api';
 import { TokenPayload, Tokens } from './models';
@@ -10,6 +23,14 @@ import { TokenPayload, Tokens } from './models';
 export const SESSION_KEY = 'minyanim-session';
 /** Key of the never-expiring token of the previous sign-in, removed on start. */
 export const OLD_TOKEN_KEY = 'ngStorage-currentUser';
+
+/** Name of the lock the tabs of one browser take turns on to refresh, where the browser has locks. */
+export const REFRESH_LOCK = 'minyanim-refresh';
+/**
+ * Without locks, how long a refused refresh waits for another tab's refresh to reach storage: the
+ * API refused the token because that tab replaced it, and its answer may still be on the way.
+ */
+export const REFRESH_SETTLE_MS = 1000;
 
 type StoredSession = Pick<Tokens, 'auth_token' | 'refresh_token'>;
 
@@ -95,32 +116,63 @@ export class Auth {
 
   /**
    * Exchanges the refresh token for new tokens and emits the new access token. Concurrent callers
-   * share one request. When the API refuses it, another tab may have just replaced the refresh
-   * token (the API refuses the replaced one): then the tokens that tab stored are used. Otherwise
-   * the session is over: it is cleared and the member is sent home to sign in again.
+   * share one request, and the tabs of the browser take turns (where it has locks). A tab whose
+   * token another tab replaced meanwhile uses the tokens that tab stored, without asking the API;
+   * so does one whose refresh the API refused because of that replacement, once the other tab's
+   * answer is stored. Otherwise a refused refresh means the session is over: it is cleared and the
+   * member is sent home to sign in again.
    */
   refresh(): Observable<string> {
     this.refreshing ??= defer(() => {
-      const sent = this.refreshToken();
-      if (sent === null) return throwError(() => new Error('No session to refresh'));
-      return this.api.refreshSession(sent).pipe(
-        map((tokens) => {
-          this.saveTokens(tokens);
-          return tokens.auth_token;
-        }),
-        catchError((error: unknown) => {
-          if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
-            return throwError(() => error);
-          }
-          const now = this.stored();
-          if (now && now.refresh_token !== sent) return of(now.auth_token);
-          this.expire();
-          return throwError(() => error);
-        }),
-        finalize(() => (this.refreshing = null)),
-      );
-    }).pipe(share());
+      const held = this.refreshToken();
+      if (held === null) return throwError(() => new Error('No session to refresh'));
+      const locks = this.locks();
+      if (!locks) return this.renew(held, false);
+      return from(locks.request(REFRESH_LOCK, () => firstValueFrom(this.renew(held, true))));
+    }).pipe(
+      finalize(() => (this.refreshing = null)),
+      share(),
+    );
     return this.refreshing;
+  }
+
+  private locks(): LockManager | undefined {
+    return typeof navigator === 'undefined' ? undefined : navigator.locks;
+  }
+
+  /** `held` is the refresh token this tab had when the API refused its access token. */
+  private renew(held: string, inTurn: boolean): Observable<string> {
+    const replaced = this.replacedSince(held);
+    if (replaced) return of(replaced);
+    return this.api.refreshSession(held).pipe(
+      map((tokens) => {
+        this.saveTokens(tokens);
+        return tokens.auth_token;
+      }),
+      catchError((error: unknown) => {
+        if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
+          return throwError(() => error);
+        }
+        const now = this.replacedSince(held);
+        const settled =
+          now || inTurn
+            ? of(now)
+            : timer(REFRESH_SETTLE_MS).pipe(map(() => this.replacedSince(held)));
+        return settled.pipe(
+          switchMap((token) => {
+            if (token) return of(token);
+            this.expire();
+            return throwError(() => error);
+          }),
+        );
+      }),
+    );
+  }
+
+  /** The access token another tab stored after replacing `held`, or null. */
+  private replacedSince(held: string): string | null {
+    const now = this.stored();
+    return now && now.refresh_token !== held ? now.auth_token : null;
   }
 
   /** Ends this browser's session on the API, then clears it and goes home whatever the answer. */
