@@ -39,7 +39,6 @@ export class DashboardLayout implements OnInit {
 
   protected logout(): void {
     this.state.menu.set([]);
-    this.auth.clearToken();
-    void this.router.navigateByUrl('/');
+    this.auth.logout();
   }
 }

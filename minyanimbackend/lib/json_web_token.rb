@@ -1,8 +1,9 @@
 # Signs and verifies the API's JSON Web Tokens (HS256, keyed with the app's secret_key_base).
 class JsonWebToken
   ALGORITHM = "HS256".freeze
+  LIFETIME = 15.minutes
 
-  def self.encode(payload, exp = 99.years.from_now)
+  def self.encode(payload, exp = LIFETIME.from_now)
     JWT.encode(payload.merge(exp: exp.to_i), secret, ALGORITHM)
   end
 

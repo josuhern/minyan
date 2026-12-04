@@ -79,6 +79,7 @@
             <app-field-error [control]="phone">Please, write a phone number.</app-field-error>
           </div>
         </div>
+        <app-password-fields [(password)]="password" columnClass="col-md-6" />
         <div class="text-center">
           @if (userForm.valid || loading()) {
             <button class="btn btn-oscuro" [disabled]="loading()">

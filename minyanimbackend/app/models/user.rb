@@ -1,13 +1,106 @@
 class User < ApplicationRecord
-  DEFAULT_PASSWORD = "123456".freeze
+  # The password every account was created with before members chose their own. It is kept only to
+  # recognise accounts that still have it; it never starts a session.
+  INITIAL_PASSWORD = "123456".freeze
+  INVITATION_EXPIRES_IN = 7.days
+  PASSWORD_RESET_EXPIRES_IN = 2.hours
 
   belongs_to :user_type
   belongs_to :synagogue
   has_many :minyanims, dependent: :destroy
+  has_many :sessions, dependent: :destroy
 
-  has_secure_password
+  # The built-in reset token is replaced by the two password links below.
+  has_secure_password reset_token: false
 
-  validates :email, uniqueness: true
+  # Something@somewhere, with no spaces, control characters, or invisible characters of any script
+  # (a no-break or zero-width space would make an address that looks like another).
+  NOT_IN_EMAIL = '@\s\p{Z}\p{C}\p{Default_Ignorable_Code_Point}'.freeze
+  EMAIL_FORMAT = /\A[^#{NOT_IN_EMAIL}]+@[^#{NOT_IN_EMAIL}]+\z/
+
+  # A new account, and one whose email changes, needs a well-formed email that no other account has
+  # in any case. An account keeps the email it has, whatever its form, while the email does not change.
+  before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
+  validates :email, presence: true, if: :email_checked?
+  validates :email, format: { with: EMAIL_FORMAT }, if: -> { email_checked? && errors[:email].none? }
+  validates :email, uniqueness: { case_sensitive: false }, if: -> { email_checked? && errors[:email].none? }
+  # The maximum is bcrypt's, 72 bytes, which has_secure_password checks (config/locales/en.yml has its message).
+  validates :password, length: { minimum: 8 }, allow_nil: true
+  validate :password_is_not_guessable
+
+  # Deactivating a member ends their sessions at once.
+  after_update -> { sessions.delete_all }, if: -> { saved_change_to_active? && !active }
+
+  # A password link dies when the password changes (the salt changes), a newer link is sent, or the
+  # email changes (a link mailed to a mistyped address must not open the corrected account).
+  generates_token_for :invitation, expires_in: INVITATION_EXPIRES_IN do
+    password_link_state
+  end
+
+  generates_token_for :password_reset, expires_in: PASSWORD_RESET_EXPIRES_IN do
+    password_link_state
+  end
+
+  # The member of a password link that is still valid, or nil.
+  def self.find_by_password_link(token)
+    return unless token.is_a?(String) && token.present?
+
+    find_by_token_for(:invitation, token) || find_by_token_for(:password_reset, token)
+  end
+
+  # The member with this email, as typed or without the spaces around it (as a new account stores
+  # it), or else the only member whose email differs from it in case alone. Two accounts that differ
+  # only in case were created before emails were compared ignoring case: neither matches then.
+  # Nil when the email is blank, is not a string, or holds a NUL byte, which no stored email does
+  # (the database cannot store one).
+  def self.find_by_email(email)
+    return unless email.is_a?(String) && email.present? && !email.include?("\0")
+
+    find_by(email: email) || find_by(email: email.strip) ||
+      where("LOWER(email) = LOWER(?)", email.strip).limit(2).to_a.then { it.first if it.one? }
+  end
+
+  # An email a link can be mailed to.
+  def mailable? = email.is_a?(String) && email.match?(EMAIL_FORMAT)
+
+  # bcrypt cannot hash a NUL byte. Such a password is kept unhashed, and validation refuses it.
+  def password=(value)
+    return super unless value.is_a?(String) && value.include?("\0")
+
+    @password = value
+  end
+
+  # No stored password holds a NUL byte, and bcrypt raises on one.
+  def authenticate(password)
+    return false if password.is_a?(String) && password.include?("\0")
+
+    super
+  end
+
+  # A member who never chose a password: added by an administrator, or still on the initial password.
+  def invited? = password_set_at.nil?
+
+  # Stamps the sending time, which cancels every earlier link, and returns a new link token:
+  # an invitation (7 days) for a member who never chose a password, otherwise a reset (2 hours).
+  def password_link_token
+    update_column(:password_link_sent_at, Time.current)
+    generate_token_for(invited? ? :invitation : :password_reset)
+  end
+
+  # Sets a password the member chose. Returns false, with errors, when it breaks a rule. Any
+  # characters count, spaces too; an empty or missing password is blank (assigning "" would keep the
+  # old one).
+  def choose_password(password)
+    self.password = password.is_a?(String) && !password.empty? ? password : nil
+    self.password_set_at = Time.current
+    save
+  end
+
+  # A password nobody learns, for a member who must choose theirs through an invitation.
+  def assign_unknown_password
+    self.password = SecureRandom.urlsafe_base64(32)
+    self.password_set_at = nil
+  end
 
   def root? = user_type&.name == UserType::ROOT
   def admin? = user_type&.name == UserType::ADMIN
@@ -23,10 +116,30 @@ class User < ApplicationRecord
   # Root may hand out any role; Admins may hand out every role but Root.
   def can_assign_user_type?(user_type_id) = root? || UserType.where(id: user_type_id, name: UserType::ROOT).none?
 
-  # The password hash never leaves the server.
+  # The password hash and the password state never leave the server; `invited` says what a client needs.
   def serializable_hash(options = nil)
     options = (options || {}).dup
-    options[:except] = Array(options[:except]) + [ "password_digest" ]
-    super(options)
+    options[:except] = Array(options[:except]) + %w[ password_digest password_set_at password_link_sent_at ]
+    super(options).merge("invited" => invited?)
   end
+
+  private
+    def email_checked? = new_record? || will_save_change_to_email?
+
+    def password_link_state
+      [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6), Digest::SHA256.hexdigest(email.to_s).first(16) ]
+    end
+
+    def password_is_not_guessable
+      return if password.nil?
+
+      if password.include?("\0")
+        # The digest is missing only because this password cannot be hashed.
+        errors.delete(:password, :blank)
+        return errors.add(:password, "cannot contain a null character")
+      end
+
+      errors.add(:password, "cannot be #{INITIAL_PASSWORD}") if password == INITIAL_PASSWORD
+      errors.add(:password, "cannot be your email") if email.present? && password.casecmp?(email)
+    end
 end

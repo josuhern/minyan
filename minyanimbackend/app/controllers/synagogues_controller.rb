@@ -13,19 +13,20 @@ class SynagoguesController < ApplicationController
     render json: @synagogue
   end
 
-  # POST /registerSynagogue — public: creates a synagogue together with its Admin account.
+  # POST /registerSynagogue — public: creates a synagogue together with its Admin account, who chooses
+  # a password and is signed in.
   def register
     synagogue = Synagogue.new(synagogue_params)
-    admin = User.new(params.expect(user: UsersController::PROFILE_FIELDS))
-    admin.assign_attributes(synagogue: synagogue, user_type: UserType.find_by(name: UserType::ADMIN),
-                            password: User::DEFAULT_PASSWORD, active: true)
+    registration = params.expect(user: [ *UsersController::PROFILE_FIELDS, :password ])
+    admin = User.new(registration.slice(*UsersController::PROFILE_FIELDS))
+    admin.assign_attributes(synagogue: synagogue, user_type: UserType.find_by(name: UserType::ADMIN), active: true)
 
     Synagogue.transaction do
       synagogue.save!
-      admin.save!
+      admin.choose_password(registration[:password]) || raise(ActiveRecord::RecordInvalid, admin)
     end
-    ExampleMailer.sample_email(admin).deliver_now
-    render json: synagogue, status: :created, location: synagogue
+    AccountMailer.welcome(admin).deliver_now
+    render json: { synagogue: synagogue, **session_tokens(*Session.start(admin)) }, status: :created, location: synagogue
   rescue ActiveRecord::RecordInvalid => e
     render json: e.record.errors, status: :unprocessable_content
   end

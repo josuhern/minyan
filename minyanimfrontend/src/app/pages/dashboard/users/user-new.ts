@@ -34,12 +34,12 @@ export class UserNew {
     this.loading.set(true);
     // Only Root picks the synagogue; everyone else adds users to their own.
     this.user.synagogue_id ||= this.auth.payload().synagogue_id;
-    this.api.createUser(this.user).subscribe({
+    this.api.inviteUser(this.user).subscribe({
       next: () => {
         form.resetForm(this.blank());
         this.user = this.blank();
         this.loading.set(false);
-        this.alerts.add('success', 'Success! User added');
+        this.alerts.add('success', 'Member added. We sent them an invitation.');
       },
       error: (error) => {
         this.loading.set(false);

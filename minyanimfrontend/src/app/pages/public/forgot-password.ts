@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { Alerts } from '../../core/alerts';
+import { Alerts, SOMETHING_WENT_WRONG } from '../../core/alerts';
 import { Api } from '../../core/api';
 import { hasStatus } from '../../core/http-errors';
 import { AlertsList } from '../../shared/alerts';
@@ -25,15 +25,18 @@ export class ForgotPassword {
       next: () => {
         form.form.markAsPristine();
         this.loading.set(false);
-        this.alerts.add('success', 'New password has been send to your email');
+        this.alerts.add(
+          'success',
+          'If that email has an account, we sent a link to choose a new password.',
+        );
         form.resetForm();
       },
       error: (error) => {
-        // 404 is the API's answer for an unknown email.
-        if (hasStatus(error, 401, 404, 500)) {
-          this.loading.set(false);
-          this.alerts.add('danger', 'Wrong email address');
-        }
+        this.loading.set(false);
+        this.alerts.add(
+          'danger',
+          hasStatus(error, 429) ? 'Too many attempts. Wait a few minutes.' : SOMETHING_WENT_WRONG,
+        );
       },
     });
   }

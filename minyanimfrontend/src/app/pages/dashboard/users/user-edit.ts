@@ -3,25 +3,17 @@ import { FormsModule, NgForm } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Alerts, SOMETHING_WENT_WRONG } from '../../../core/alerts';
 import { Api } from '../../../core/api';
-import { isConflict } from '../../../core/http-errors';
+import { errorText, isConflict } from '../../../core/http-errors';
 import { User } from '../../../core/models';
 import { DashboardState } from '../../../layout/dashboard-state';
 import { AlertsList } from '../../../shared/alerts';
 import { FieldError } from '../../../shared/field-error';
 import { IntlTelInputDirective } from '../../../shared/intl-tel-input.directive';
-import { MatchesDirective } from '../../../shared/matches.directive';
 import { UserFormData } from './user-form-data';
 
 @Component({
   selector: 'app-user-edit',
-  imports: [
-    FormsModule,
-    RouterLink,
-    AlertsList,
-    FieldError,
-    IntlTelInputDirective,
-    MatchesDirective,
-  ],
+  imports: [FormsModule, RouterLink, AlertsList, FieldError, IntlTelInputDirective],
   providers: [UserFormData],
   templateUrl: './user-edit.html',
 })
@@ -33,13 +25,16 @@ export class UserEdit implements OnInit {
 
   readonly id = input.required<string>();
   protected readonly user = signal<User | null>(null);
-  protected readonly loadingPassword = signal(false);
-  protected password = '';
-  protected passwordConfirmation = '';
+  protected readonly sendingLink = signal(false);
+  /** The email the API holds, where a link goes; the form's field may hold an unsaved one. */
+  private savedEmail = '';
 
   ngOnInit(): void {
     this.api.user(this.id()).subscribe({
-      next: (user) => this.user.set(user),
+      next: (user) => {
+        this.savedEmail = user?.email ?? '';
+        this.user.set(user);
+      },
       error: (error) => {
         this.alerts.add('danger', SOMETHING_WENT_WRONG);
         console.info(error);
@@ -49,7 +44,8 @@ export class UserEdit implements OnInit {
 
   protected update(form: NgForm, user: User): void {
     this.api.updateUser(user).subscribe({
-      next: () => {
+      next: (saved) => {
+        this.savedEmail = saved.email;
         form.form.markAsPristine();
         this.alerts.add('success', 'Success! User updated');
       },
@@ -62,21 +58,26 @@ export class UserEdit implements OnInit {
     });
   }
 
-  protected updatePassword(form: NgForm, user: User): void {
-    if (this.password !== this.passwordConfirmation) {
-      this.alerts.add('warning', "Opps, New passwords don't match");
-      return;
-    }
-    this.loadingPassword.set(true);
-    this.api.updatePassword(user.id, this.password).subscribe({
+  /** Mails the member an invitation (if invited) or a link to choose a new password. */
+  protected sendPasswordLink(user: User): void {
+    const to = this.savedEmail;
+    this.sendingLink.set(true);
+    this.api.sendPasswordLink(user.id).subscribe({
       next: () => {
-        this.loadingPassword.set(false);
-        form.form.markAsPristine();
-        this.alerts.add('success', 'Success! password updated');
+        this.sendingLink.set(false);
+        this.alerts.add('success', `Link sent to ${to}`);
       },
       error: (error) => {
-        this.alerts.add('danger', SOMETHING_WENT_WRONG);
-        this.loadingPassword.set(false);
+        this.sendingLink.set(false);
+        const refusal = errorText(error);
+        this.alerts.add(
+          'danger',
+          refusal === 'User is not active'
+            ? 'Only an active member can receive a link.'
+            : refusal === 'User has no valid email'
+              ? 'Save a valid email for this member first.'
+              : SOMETHING_WENT_WRONG,
+        );
         console.info(error);
       },
     });

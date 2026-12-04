@@ -29,3 +29,10 @@
 
 en:
   hello: "Hello world"
+  activerecord:
+    errors:
+      models:
+        user:
+          attributes:
+            password:
+              password_too_long: "is too long (maximum is 72 bytes; an accented or non-Latin character takes 2 to 4)"

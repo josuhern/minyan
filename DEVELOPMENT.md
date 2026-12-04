@@ -24,9 +24,24 @@ Later runs start in seconds.
 
 Open **http://localhost:3000** and sign in with the seeded account:
 
-| Email                | Password |
-|----------------------|----------|
-| `yhoshua6@gmail.com` | `123456` |
+| Email                | Password        |
+|----------------------|-----------------|
+| `yhoshua6@gmail.com` | `minyanim-root` |
+
+A database seeded before Milestone 2 still has `123456` on that account, which no longer
+signs in: sign-in answers "password renewal required" and mails a password link. Open the
+link from the backend's log (below), or run `bin/rails db:seed:replant` if the database
+holds nothing you need.
+
+Development sends no real email. Every email the API sends (welcome, invitation, password
+link) is written to the backend's log, with its links:
+
+```sh
+docker compose logs backend | grep "setPassword?token="
+```
+
+Sign-in and "Forgot password" accept 10 attempts per 3 minutes from one address, counted
+in the backend's memory: `docker compose restart backend` resets the count.
 
 To run in the background: `docker compose up --build -d`, then `docker compose logs -f`.
 
@@ -87,7 +102,8 @@ docker compose exec frontend npx ng build
 
 End-to-end tests (`minyanimfrontend/e2e/`) drive a real browser through the running
 stack. They need a freshly seeded database. They run from the official Playwright
-image on the Compose network:
+image on the Compose network. The suite signs in 7 times, so a second run within 3 minutes
+of the first meets the sign-in limit: wait, or `docker compose restart backend` first.
 
 ```sh
 docker compose exec backend bin/rails db:seed:replant
@@ -113,7 +129,8 @@ docker run -p 80:80 \
 ```
 
 `minyanimbackend/README.md` lists every environment variable. `SECRET_KEY_BASE` is
-required; it signs the login tokens. For a mobile (Cordova) build served from another
+required; it signs the access tokens. `WEB_URL` (or `APP_HOST`) must be the address members
+open, or every invitation and password link is broken. For a mobile (Cordova) build served from another
 origin, set the API's absolute URL in `minyanimfrontend/src/environments/environment.ts`.
 
 ## Configuration
