@@ -47,30 +47,36 @@ class UsersController < ApplicationController
   end
 
   # POST /setPassword — the member of a valid password link chooses a password; every session ends.
+  # The member's row is locked while the link is checked and used, so a link works once even when
+  # two requests bring it at the same moment: the second finds the password changed.
   def set_password
-    user = User.find_by_password_link(params[:token])
-    return render json: { error: "This link is no longer valid" }, status: :unprocessable_content unless user&.active
-
-    if user.choose_password(params[:password])
-      user.sessions.delete_all
-      head :no_content
-    else
-      render json: user.errors, status: :unprocessable_content
+    User.transaction do
+      user = User.lock.find_by_password_link(params[:token])
+      if !user&.active
+        render json: { error: "This link is no longer valid" }, status: :unprocessable_content
+      elsif user.choose_password(params[:password])
+        user.sessions.delete_all
+        head :no_content
+      else
+        render json: user.errors, status: :unprocessable_content
+      end
     end
   end
 
   # POST /updatePassword — always the caller's own password; the other sessions of the member end.
+  # The current password is checked with the member's row locked, so of two changes sent at once
+  # from two sessions only the first succeeds.
   def update_password
     user = current_user
-    unless user.authenticate(params[:current_password].to_s)
-      return render json: { current_password: [ "is incorrect" ] }, status: :unprocessable_content
-    end
-
-    if user.choose_password(params[:new_password])
-      user.sessions.where.not(id: current_session.id).delete_all
-      head :no_content
-    else
-      render json: user.errors, status: :unprocessable_content
+    user.with_lock do
+      if !user.authenticate(params[:current_password].to_s)
+        render json: { current_password: [ "is incorrect" ] }, status: :unprocessable_content
+      elsif user.choose_password(params[:new_password])
+        user.sessions.where.not(id: current_session.id).delete_all
+        head :no_content
+      else
+        render json: user.errors, status: :unprocessable_content
+      end
     end
   end
 
