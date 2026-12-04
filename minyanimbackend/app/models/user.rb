@@ -21,7 +21,8 @@ class User < ApplicationRecord
   # A new account, and one whose email changes, needs a well-formed email that no other account has
   # in any case. An account keeps the email it has, whatever its form, while the email does not change.
   before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
-  validates :email, presence: true, format: { with: EMAIL_FORMAT, allow_blank: true }, if: :email_checked?
+  validates :email, presence: true, if: :email_checked?
+  validates :email, format: { with: EMAIL_FORMAT }, if: -> { email_checked? && errors[:email].none? }
   validates :email, uniqueness: { case_sensitive: false }, if: -> { email_checked? && errors[:email].none? }
   validates :password, length: { minimum: 8, maximum: 72 }, allow_nil: true
   validate :password_is_not_guessable

@@ -70,4 +70,40 @@ class MalformedInputTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal({ "current_password" => [ "is incorrect" ] }, json)
   end
+
+  test "a NUL byte in any other text field is a validation error, never a server error" do
+    nul = "Eli\u0000"
+    registration = { name: "Eli", lastname: "Stern", email: "eli@example.com", password: "chosen-by-eli",
+                     synagogue_id: synagogues(:island).id }
+
+    assert_no_difference %w[ User.count Synagogue.count Session.count ] do
+      post "/users", params: { user: registration.merge(name: nul, lastname: nul) }, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "name" => [ "cannot contain a null character" ], "lastname" => [ "cannot contain a null character" ] }, json)
+
+      post "/registerSynagogue", params: { synagogue: { name: nul }, user: registration.except(:synagogue_id) }, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "name" => [ "cannot contain a null character" ] }, json)
+
+      post "/registerSynagogue", params: { synagogue: { name: "Ohel" }, user: registration.except(:synagogue_id).merge(name: nul) },
+                                 as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "name" => [ "cannot contain a null character" ] }, json)
+    end
+
+    member = users(:member)
+    put "/users/#{member.id}", params: { name: nul }, headers: auth_headers(member), as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "name" => [ "cannot contain a null character" ] }, json)
+
+    put "/users/#{member.id}", params: { email: "ana\u0000@example.com" }, headers: auth_headers(member), as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "email" => [ "cannot contain a null character" ] }, json)
+    assert_equal [ "Ana", "ana@example.com" ], member.reload.values_at(:name, :email)
+
+    put "/synagogues/#{synagogues(:beth_shalom).id}", params: { synagogue: { message: nul } },
+                                                     headers: auth_headers(users(:admin)), as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "message" => [ "cannot contain a null character" ] }, json)
+  end
 end
