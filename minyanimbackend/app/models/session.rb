@@ -54,10 +54,16 @@ class Session < ApplicationRecord
   def usable? = expires_at.future? && user.active
 
   # Every replaced token is kept in replaced_refresh_tokens, which the refresh checks.
-  # previous_token_digest and rotated_at still describe the last rotation, as before.
+  # previous_token_digest and rotated_at still describe the last rotation, as before. The last
+  # rotation may have been the code's before replaced_refresh_tokens (see replaced_token), which
+  # wrote only those two columns: it is kept in replaced_refresh_tokens before they are overwritten.
   def rotate_from(presented)
     token = SecureRandom.urlsafe_base64(32)
     now = Time.current
+    if previous_token_digest && rotated_at
+      ReplacedRefreshToken.insert({ session_id: id, token_digest: previous_token_digest, replaced_at: rotated_at },
+                                  unique_by: :token_digest)
+    end
     replaced_refresh_tokens.create!(token_digest: presented, replaced_at: now)
     update!(token_digest: self.class.digest(token), previous_token_digest: presented,
             rotated_at: now, expires_at: now + LIFETIME)

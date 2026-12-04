@@ -150,6 +150,20 @@ class SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refresh token that the code before replaced_refresh_tokens replaced still ends the session after a later rotation" do
+    second = rotate_as_before_replaced_refresh_tokens(@session, @refresh_token)
+    third = refresh_with(second)
+
+    travel 61.seconds do
+      post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
+      assert_response :unauthorized
+      assert_not Session.exists?(@session.id)
+
+      post "/session/refresh", params: { refresh_token: third }, as: :json
+      assert_response :unauthorized
+    end
+  end
+
   test "an expired session is refused" do
     travel 30.days + 1.second do
       post "/session/refresh", params: { refresh_token: @refresh_token }, as: :json
