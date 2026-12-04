@@ -123,6 +123,42 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_no_emails
   end
 
+  test "an email over 254 characters is a validation error on every route that sets one" do
+    too_long = { "email" => [ "is too long (maximum is 254 characters)" ] }
+    member = users(:member)
+    admin = auth_headers(users(:admin))
+
+    [ 255, 3000 ].each do |length|
+      email = "#{'a' * (length - 12)}@example.com"
+      assert_no_difference %w[ User.count Synagogue.count Session.count ] do
+        post "/users", params: { user: REGISTRATION.merge(email: email, synagogue_id: synagogues(:island).id) }, as: :json
+        assert_response :unprocessable_content
+        assert_equal too_long, json
+
+        post "/users", params: { user: REGISTRATION.except(:password).merge(email: email, user_type_id: user_types(:user).id,
+                                                                             synagogue_id: synagogues(:beth_shalom).id) },
+                       headers: admin, as: :json
+        assert_response :unprocessable_content
+        assert_equal too_long, json
+
+        post "/registerSynagogue", params: { synagogue: { name: "Ohel" }, user: REGISTRATION.merge(email: email) }, as: :json
+        assert_response :unprocessable_content
+        assert_equal too_long, json
+      end
+
+      put "/users/#{member.id}", params: { user: { email: email } }, headers: auth_headers(member), as: :json
+      assert_response :unprocessable_content
+      assert_equal too_long, json
+      assert_equal "ana@example.com", member.reload.email
+    end
+    assert_no_emails
+
+    longest = "#{'a' * 242}@example.com"
+    post "/users", params: { user: REGISTRATION.merge(email: longest, synagogue_id: synagogues(:island).id) }, as: :json
+    assert_response :created
+    assert User.exists?(email: longest)
+  end
+
   test "registration stores the email without the spaces around it, and signs in with it" do
     post "/users", params: { user: REGISTRATION.merge(email: " eli@example.com ", synagogue_id: synagogues(:island).id) }, as: :json
     assert_response :created
@@ -134,16 +170,21 @@ class UsersTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "an existing account whose email is blank or malformed keeps working" do
+  test "an existing account whose email is blank, malformed, or too long keeps working" do
     member = users(:member)
-    member.update_column(:email, "not an email")
+    [ "not an email", "#{'a' * 300}@example.com" ].each do |email|
+      member.update_column(:email, email)
 
-    post "/updatePassword", params: { current_password: PASSWORD, new_password: "a brand new one" },
-                            headers: auth_headers(member), as: :json
-    assert_response :no_content
+      post "/updatePassword", params: { current_password: PASSWORD, new_password: "a brand new one" },
+                              headers: auth_headers(member), as: :json
+      assert_response :no_content
+      post "/updatePassword", params: { current_password: "a brand new one", new_password: PASSWORD },
+                              headers: auth_headers(member), as: :json
+      assert_response :no_content
 
-    put "/users/#{member.id}", params: { user: { name: "Anna" } }, headers: auth_headers(member), as: :json
-    assert_response :success
+      put "/users/#{member.id}", params: { user: { name: "Anna" } }, headers: auth_headers(member), as: :json
+      assert_response :success
+    end
   end
 
   test "registration without a synagogue is a validation error" do

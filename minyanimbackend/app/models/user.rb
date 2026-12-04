@@ -22,6 +22,8 @@ class User < ApplicationRecord
   # in any case. An account keeps the email it has, whatever its form, while the email does not change.
   before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
   validates :email, presence: true, if: :email_checked?
+  # 254 is the longest address mail can carry (RFC 5321); a much longer one would not fit the email index.
+  validates :email, length: { maximum: 254 }, if: :email_checked?
   validates :email, format: { with: EMAIL_FORMAT }, if: -> { email_checked? && errors[:email].none? }
   validates :email, uniqueness: { case_sensitive: false }, if: -> { email_checked? && errors[:email].none? }
   # The maximum is bcrypt's, 72 bytes, which has_secure_password checks (config/locales/en.yml has its message).
