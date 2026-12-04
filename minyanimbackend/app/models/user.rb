@@ -13,7 +13,15 @@ class User < ApplicationRecord
   # The built-in reset token is replaced by the two password links below.
   has_secure_password reset_token: false
 
-  validates :email, uniqueness: true
+  # Something@somewhere, with no spaces or control characters.
+  EMAIL_FORMAT = /\A[^@\s[:cntrl:]]+@[^@\s[:cntrl:]]+\z/
+
+  # A new account needs a well-formed email that no account has in any case. Accounts that exist keep
+  # the email they have, whatever its form.
+  before_validation -> { self.email = email.strip if email.is_a?(String) }, on: :create
+  validates :email, presence: true, format: { with: EMAIL_FORMAT, allow_blank: true }, on: :create
+  validates :email, uniqueness: { case_sensitive: false }, on: :create, if: -> { errors[:email].none? }
+  validates :email, uniqueness: true, on: :update
   validates :password, length: { minimum: 8, maximum: 72 }, allow_nil: true
   validate :password_is_not_guessable
 
@@ -37,12 +45,13 @@ class User < ApplicationRecord
     find_by_token_for(:invitation, token) || find_by_token_for(:password_reset, token)
   end
 
-  # The member with this email, or nil when the email is not a string or holds a NUL byte, which no
-  # stored email does (the database cannot store one).
+  # The member with this email, as typed or without the spaces around it (as a new account stores
+  # it). Nil when the email is blank, is not a string, or holds a NUL byte, which no stored email
+  # does (the database cannot store one).
   def self.find_by_email(email)
-    return unless email.is_a?(String) && !email.include?("\0")
+    return unless email.is_a?(String) && email.present? && !email.include?("\0")
 
-    find_by(email: email)
+    find_by(email: email) || find_by(email: email.strip)
   end
 
   # bcrypt cannot hash a NUL byte. Such a password is kept unhashed, and validation refuses it.

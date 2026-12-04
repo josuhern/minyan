@@ -103,6 +103,42 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_equal({ "email" => [ "has already been taken" ] }, json)
   end
 
+  test "registration with a blank, missing, or malformed email, or another case of a taken one, creates nothing" do
+    { "" => [ "can't be blank" ], nil => [ "can't be blank" ], "   " => [ "can't be blank" ],
+      "not an email 123" => [ "is invalid" ], " ANA@Example.com " => [ "has already been taken" ] }.each do |email, errors|
+      assert_no_difference %w[ User.count Session.count ] do
+        post "/users", params: { user: REGISTRATION.merge(email: email, synagogue_id: synagogues(:island).id) }, as: :json
+      end
+
+      assert_response :unprocessable_content
+      assert_equal({ "email" => errors }, json)
+    end
+    assert_no_emails
+  end
+
+  test "registration stores the email without the spaces around it, and signs in with it" do
+    post "/users", params: { user: REGISTRATION.merge(email: " eli@example.com ", synagogue_id: synagogues(:island).id) }, as: :json
+    assert_response :created
+    assert User.exists?(email: "eli@example.com")
+
+    [ "eli@example.com", " eli@example.com " ].each do |email|
+      post "/authenticate", params: { email: email, password: REGISTRATION[:password] }, as: :json
+      assert_response :success
+    end
+  end
+
+  test "an existing account whose email is blank or malformed keeps working" do
+    member = users(:member)
+    member.update_column(:email, "not an email")
+
+    post "/updatePassword", params: { current_password: PASSWORD, new_password: "a brand new one" },
+                            headers: auth_headers(member), as: :json
+    assert_response :no_content
+
+    put "/users/#{member.id}", params: { user: { name: "Anna" } }, headers: auth_headers(member), as: :json
+    assert_response :success
+  end
+
   test "registration without a synagogue is a validation error" do
     post "/users", params: { user: REGISTRATION }, as: :json
 

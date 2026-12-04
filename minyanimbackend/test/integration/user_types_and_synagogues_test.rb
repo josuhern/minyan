@@ -87,10 +87,13 @@ class UserTypesAndSynagoguesTest < ActionDispatch::IntegrationTest
     assert_equal "Admin", json["user_type_name"]
   end
 
-  test "registerSynagogue with a taken email or a bad password creates nothing" do
+  test "registerSynagogue with a taken, blank or malformed email or a bad password creates nothing" do
     [ [ { email: "ana@example.com", password: "long-enough" }, { "email" => [ "has already been taken" ] } ],
       [ { email: "new@example.com", password: "short" }, { "password" => [ "is too short (minimum is 8 characters)" ] } ],
-      [ { email: "new@example.com" }, { "password" => [ "can't be blank" ] } ] ].each do |user, errors|
+      [ { email: "new@example.com" }, { "password" => [ "can't be blank" ] } ],
+      [ { email: "", password: "long-enough" }, { "email" => [ "can't be blank" ] } ],
+      [ { email: "not an email 123", password: "long-enough" }, { "email" => [ "is invalid" ] } ],
+      [ { email: "Ana@Example.com", password: "long-enough" }, { "email" => [ "has already been taken" ] } ] ].each do |user, errors|
       assert_no_difference %w[ Synagogue.count User.count Session.count ] do
         post "/registerSynagogue", params: { synagogue: { name: "Ohel" }, user: { name: "Ana", lastname: "Levi", **user } }, as: :json
       end

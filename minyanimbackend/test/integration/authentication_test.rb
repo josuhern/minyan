@@ -32,6 +32,24 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     assert_no_emails
   end
 
+  test "a blank or missing email never matches an account without an email" do
+    users(:member).update_column(:email, nil)
+    users(:admin).update_column(:email, "")
+
+    [ nil, "", "  " ].each do |email|
+      [ PASSWORD, nil, "" ].each do |password|
+        post "/authenticate", params: { email: email, password: password }.compact, as: :json
+
+        assert_response :unauthorized
+        assert_equal({ "error" => { "user_authentication" => "invalid credentials" } }, json)
+      end
+      assert_no_emails do
+        post "/forgotPassword", params: { email: email }.compact, as: :json
+      end
+      assert_response :no_content
+    end
+  end
+
   test "the initial password starts no session and mails a link that sets a password" do
     assert_emails 1 do
       assert_no_difference -> { Session.count } do
