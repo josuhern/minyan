@@ -63,11 +63,10 @@ An unattended run starts on each merge into `main`, builds the first milestone b
 
 | Order | Milestone | Built | Spec |
 |---|---|---|---|
-| 1 | 2 Accounts and sessions | unattended | [2](planning/milestones/2-accounts-and-sessions.md) |
 | 2 | 3 Contract v1 | unattended | [3](planning/milestones/3-contract-v1.md) |
 | 3 | 4 Web cleanup and email reminders | unattended | [4](planning/milestones/4-web-cleanup-and-reminders.md) |
 
-Milestone 1 (role permissions, done 2026-11-29) is recorded in `planning/built-milestones.md`.
+Milestones 1 (role permissions, done 2026-11-29) and 2 (accounts and sessions, done 2026-12-04) are recorded in `planning/built-milestones.md`.
 
 ### Release 2: native apps in the stores
 
@@ -106,7 +105,7 @@ From Release 3 on, a milestone changes the API, the web app, and both native app
 
 ## Risks
 
-- Milestone 2 ends every open session once. Accounts that still use the initial password cannot sign in until they open a link sent to their email, so mail delivery in production must work on that day. Installed copies of the hybrid app stop working at that deployment, months before the native apps of Release 2 exist; their users use the web app in the phone's browser meanwhile.
+- Deploying Milestone 2 ends every open session once. Accounts that still use the initial password cannot sign in until they open a link sent to their email, so mail delivery and `WEB_URL` (or `APP_HOST`) in production must be right on that day. Its migration checks each existing password with bcrypt outside the lock on `users` (about 0.2 s per account). Installed copies of the hybrid app stop working at that deployment, months before the native apps of Release 2 exist; their users use the web app in the phone's browser meanwhile.
 - Milestone 3 replaces every route at once. The web app and the API are deployed together.
 - Between Milestone 4 and Milestone 6 the only reminder is email: SMS from the hybrid app is gone and push does not exist yet.
 - Charging synagogues that use the product free today may lose them. What happens to them is decided in the preparation pass of Milestone 12.
@@ -119,4 +118,4 @@ From Release 3 on, a milestone changes the API, the web app, and both native app
 
 
 One line per run that starts work, so a run that starts in parallel sees the branch and stops.
-- 2026-12-04: Milestone 2 (accounts and sessions), run started.
+- 2026-12-04: Milestone 2 (accounts and sessions), run started; built whole, pull request opened.
