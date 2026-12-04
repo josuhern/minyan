@@ -86,6 +86,7 @@ class UsersController < ApplicationController
     return render_not_found("User not found") unless @user
     authorize! current_user.manages_user?(@user)
     return render json: { error: "User is not active" }, status: :unprocessable_content unless @user.active
+    return render json: { error: "User has no valid email" }, status: :unprocessable_content unless @user.mailable?
 
     token = @user.password_link_token
     (@user.invited? ? AccountMailer.invitation(@user, token) : AccountMailer.password_link(@user, token)).deliver_now

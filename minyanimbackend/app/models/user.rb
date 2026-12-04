@@ -13,15 +13,16 @@ class User < ApplicationRecord
   # The built-in reset token is replaced by the two password links below.
   has_secure_password reset_token: false
 
-  # Something@somewhere, with no spaces or control characters.
-  EMAIL_FORMAT = /\A[^@\s[:cntrl:]]+@[^@\s[:cntrl:]]+\z/
+  # Something@somewhere, with no spaces, control characters, or invisible characters of any script
+  # (a no-break or zero-width space would make an address that looks like another).
+  NOT_IN_EMAIL = '@\s\p{Z}\p{C}\p{Default_Ignorable_Code_Point}'.freeze
+  EMAIL_FORMAT = /\A[^#{NOT_IN_EMAIL}]+@[^#{NOT_IN_EMAIL}]+\z/
 
-  # A new account needs a well-formed email that no account has in any case. Accounts that exist keep
-  # the email they have, whatever its form.
-  before_validation -> { self.email = email.strip if email.is_a?(String) }, on: :create
-  validates :email, presence: true, format: { with: EMAIL_FORMAT, allow_blank: true }, on: :create
-  validates :email, uniqueness: { case_sensitive: false }, on: :create, if: -> { errors[:email].none? }
-  validates :email, uniqueness: true, on: :update
+  # A new account, and one whose email changes, needs a well-formed email that no other account has
+  # in any case. An account keeps the email it has, whatever its form, while the email does not change.
+  before_validation -> { self.email = email.strip if email.is_a?(String) && email_checked? }
+  validates :email, presence: true, format: { with: EMAIL_FORMAT, allow_blank: true }, if: :email_checked?
+  validates :email, uniqueness: { case_sensitive: false }, if: -> { email_checked? && errors[:email].none? }
   validates :password, length: { minimum: 8, maximum: 72 }, allow_nil: true
   validate :password_is_not_guessable
 
@@ -46,13 +47,19 @@ class User < ApplicationRecord
   end
 
   # The member with this email, as typed or without the spaces around it (as a new account stores
-  # it). Nil when the email is blank, is not a string, or holds a NUL byte, which no stored email
-  # does (the database cannot store one).
+  # it), or else the only member whose email differs from it in case alone. Two accounts that differ
+  # only in case were created before emails were compared ignoring case: neither matches then.
+  # Nil when the email is blank, is not a string, or holds a NUL byte, which no stored email does
+  # (the database cannot store one).
   def self.find_by_email(email)
     return unless email.is_a?(String) && email.present? && !email.include?("\0")
 
-    find_by(email: email) || find_by(email: email.strip)
+    find_by(email: email) || find_by(email: email.strip) ||
+      where("LOWER(email) = LOWER(?)", email.strip).limit(2).to_a.then { it.first if it.one? }
   end
+
+  # An email a link can be mailed to.
+  def mailable? = email.is_a?(String) && email.match?(EMAIL_FORMAT)
 
   # bcrypt cannot hash a NUL byte. Such a password is kept unhashed, and validation refuses it.
   def password=(value)
@@ -115,6 +122,8 @@ class User < ApplicationRecord
   end
 
   private
+    def email_checked? = new_record? || will_save_change_to_email?
+
     def password_link_state
       [ password_salt&.last(10), password_link_sent_at&.utc&.iso8601(6), Digest::SHA256.hexdigest(email.to_s).first(16) ]
     end

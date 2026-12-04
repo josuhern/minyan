@@ -69,11 +69,14 @@ export class UserEdit implements OnInit {
       },
       error: (error) => {
         this.sendingLink.set(false);
+        const refusal = errorText(error);
         this.alerts.add(
           'danger',
-          errorText(error) === 'User is not active'
+          refusal === 'User is not active'
             ? 'Only an active member can receive a link.'
-            : SOMETHING_WENT_WRONG,
+            : refusal === 'User has no valid email'
+              ? 'Save a valid email for this member first.'
+              : SOMETHING_WENT_WRONG,
         );
         console.info(error);
       },

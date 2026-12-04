@@ -327,6 +327,65 @@ class UsersTest < ActionDispatch::IntegrationTest
     assert_equal({ "email" => [ "has already been taken" ] }, json)
   end
 
+  test "an email that changes follows the rules of a new account's email" do
+    member = users(:member)
+    headers = auth_headers(member)
+    { "" => [ "can't be blank" ], nil => [ "can't be blank" ], "   " => [ "can't be blank" ],
+      "not an email 123" => [ "is invalid" ], " BEN@Example.com " => [ "has already been taken" ] }.each do |email, errors|
+      put "/users/#{member.id}", params: { name: "Anna", email: email }, headers: headers, as: :json
+
+      assert_response :unprocessable_content
+      assert_equal({ "email" => errors }, json)
+      assert_equal [ "Ana", "ana@example.com" ], member.reload.values_at(:name, :email)
+    end
+
+    put "/users/#{member.id}", params: { email: "  anna@example.com " }, headers: headers, as: :json
+    assert_response :success
+    assert_equal "anna@example.com", member.reload.email
+  end
+
+  test "an Admin cannot give a member a blank or taken email either" do
+    put "/users/#{users(:member).id}", params: { email: "" }, headers: auth_headers(users(:admin)), as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "email" => [ "can't be blank" ] }, json)
+
+    put "/users/#{users(:member).id}", params: { email: "Ben@example.com" }, headers: auth_headers(users(:admin)), as: :json
+    assert_response :unprocessable_content
+    assert_equal({ "email" => [ "has already been taken" ] }, json)
+  end
+
+  test "an existing malformed email sent back unchanged with the whole profile is kept" do
+    member = users(:member)
+    member.update_column(:email, " Not An Email ")
+    headers = auth_headers(member)
+    get "/users/#{member.id}", headers: headers
+
+    put "/users/#{member.id}", params: json.merge("name" => "Anna"), headers: headers, as: :json
+
+    assert_response :success
+    assert_equal [ "Anna", " Not An Email " ], member.reload.values_at(:name, :email)
+  end
+
+  test "an email with a space or an invisible character that is not ASCII is invalid, new or changed" do
+    [ "eli\u00A0@example.com", "eli@exa\u200Bmple.com", "\u2003eli@example.com", "eli@example.com\uFEFF",
+      "eli\u3164@example.com", "eli@example\u2028.com" ].each do |email|
+      post "/users", params: { user: REGISTRATION.merge(email: email, synagogue_id: synagogues(:island).id) }, as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "email" => [ "is invalid" ] }, json)
+
+      put "/users/#{users(:member).id}", params: { email: email }, headers: auth_headers(users(:member)), as: :json
+      assert_response :unprocessable_content
+      assert_equal({ "email" => [ "is invalid" ] }, json)
+    end
+    assert_equal "ana@example.com", users(:member).reload.email
+  end
+
+  test "an email of another script is valid" do
+    post "/users", params: { user: REGISTRATION.merge(email: "אלי@דוגמה.ישראל", synagogue_id: synagogues(:island).id) }, as: :json
+
+    assert_response :created
+  end
+
   test "destroy removes the user and their attendance" do
     assert_difference -> { User.count } => -1, -> { Minyanim.count } => -1 do
       delete "/users/#{users(:admin).id}", headers: auth_headers(users(:root))

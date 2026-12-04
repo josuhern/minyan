@@ -42,6 +42,15 @@ class PasswordsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "forgotPassword finds the account whatever the case of the email" do
+    users(:member).update_column(:email, "Ana.Levi@Example.com")
+
+    assert_emails 1 do
+      forgot_password(" ana.levi@example.com ")
+    end
+    assert_equal [ "Ana.Levi@Example.com" ], ActionMailer::Base.deliveries.last.to
+  end
+
   test "the eleventh forgotPassword request within 3 minutes is refused, counted apart from sign-in" do
     10.times do
       post "/authenticate", params: { email: "ana@example.com", password: "wrong-one" }, as: :json
@@ -329,5 +338,18 @@ class PasswordsTest < ActionDispatch::IntegrationTest
     end
     assert_response :unprocessable_content
     assert_equal({ "error" => "User is not active" }, json)
+  end
+
+  test "a password link for a member without a usable email is refused and sends nothing" do
+    [ nil, "", "not an email" ].each do |email|
+      users(:member).update_column(:email, email)
+
+      assert_no_emails do
+        post "/users/#{users(:member).id}/password_link", headers: auth_headers(users(:admin))
+      end
+      assert_response :unprocessable_content
+      assert_equal({ "error" => "User has no valid email" }, json)
+    end
+    assert_nil users(:member).reload.password_link_sent_at
   end
 end

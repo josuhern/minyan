@@ -32,6 +32,30 @@ class AuthenticationTest < ActionDispatch::IntegrationTest
     assert_no_emails
   end
 
+  test "sign-in finds the account whatever the case of the email" do
+    users(:member).update_column(:email, "Ana.Levi@Example.com")
+
+    [ "ana.levi@example.com", " ANA.LEVI@EXAMPLE.COM ", "Ana.Levi@Example.com" ].each do |email|
+      post "/authenticate", params: { email: email, password: PASSWORD }, as: :json
+
+      assert_response :success
+      assert_equal users(:member).id, JsonWebToken.decode(json["auth_token"])[:user_id]
+    end
+  end
+
+  test "an email that matches two accounts only in another case matches none, and an exact match wins" do
+    users(:member).update_column(:email, "Shared@Example.com")
+    users(:admin).update_column(:email, "shared@example.COM")
+
+    post "/authenticate", params: { email: "shared@example.com", password: PASSWORD }, as: :json
+    assert_response :unauthorized
+
+    post "/authenticate", params: { email: "Shared@Example.com", password: PASSWORD }, as: :json
+    assert_response :success
+    assert_equal users(:member).id, JsonWebToken.decode(json["auth_token"])[:user_id]
+    assert_equal [ "Shared@Example.com", "shared@example.COM" ], [ users(:member).reload.email, users(:admin).reload.email ]
+  end
+
   test "a blank or missing email never matches an account without an email" do
     users(:member).update_column(:email, nil)
     users(:admin).update_column(:email, "")

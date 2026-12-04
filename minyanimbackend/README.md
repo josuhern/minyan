@@ -37,8 +37,9 @@ bin/rails db:prepare  # create + load schema + seed (first run) or migrate
   and mails a password link.
 - Password links (`POST /forgotPassword`, `POST /users/:id/password_link`, the invitation of a
   member added by an Admin) open `<WEB_URL>/#/setPassword?token=...`; `POST /setPassword`
-  with `token` and `password` uses one. `POST /updatePassword` takes `current_password` and
-  `new_password`.
+  with `token` and `password` uses one. `POST /users/:id/password_link` answers 422 for a
+  member who is not active or has no valid email. `POST /updatePassword` takes
+  `current_password` and `new_password`.
 - `POST /authenticate` and `POST /forgotPassword` allow 10 requests per 3 minutes per
   address, counted in each server process's memory.
 
