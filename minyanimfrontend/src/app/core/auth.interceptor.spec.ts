@@ -4,7 +4,14 @@ import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { Alerts } from './alerts';
 import { WITHOUT_SESSION } from './api';
-import { Auth, REFRESH_LOCK, REFRESH_SETTLE_MS, SESSION_KEY } from './auth';
+import {
+  Auth,
+  REFRESH_LOCK,
+  REFRESH_MARK_PREFIX,
+  REFRESH_SETTLE_MS,
+  REFRESH_WAIT_MS,
+  SESSION_KEY,
+} from './auth';
 import { authInterceptor } from './auth.interceptor';
 
 const store = (auth_token: string, refresh_token: string) =>
@@ -110,6 +117,83 @@ describe('authInterceptor', () => {
       expect(answer).toBe('ok');
       expect(TestBed.inject(Auth).isLoggedIn()).toBe(true);
       expect(navigate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marks its own refresh in storage while it is on the way', () => {
+    const marks = () => Object.keys(localStorage).filter((k) => k.startsWith(REFRESH_MARK_PREFIX));
+    http.get('/users').subscribe();
+    backend.expectOne('/users').flush(null, UNAUTHORIZED);
+
+    const refresh = backend.expectOne('/api/session/refresh');
+    expect(marks()).toHaveLength(1);
+    refresh.flush({ auth_token: 'access-2', refresh_token: 'refresh-2', expires_in: 900 });
+
+    expect(marks()).toEqual([]);
+    backend.expectOne('/users').flush('ok');
+  });
+
+  it("waits as long as another tab's refresh is on the way, however slow its answer", () => {
+    vi.useFakeTimers();
+    try {
+      let answer: unknown;
+      http.get('/users').subscribe((body) => (answer = body));
+      backend.expectOne('/users').flush(null, UNAUTHORIZED);
+      const otherTab = REFRESH_MARK_PREFIX + 'other-tab';
+      localStorage.setItem(otherTab, String(Date.now())); // the other tab sent its refresh first
+      backend.expectOne('/api/session/refresh').flush({ error: 'Not Authorized' }, UNAUTHORIZED);
+
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS * 4);
+      backend.expectNone('/users');
+      expect(navigate).not.toHaveBeenCalled();
+
+      store('access-other-tab', 'refresh-other-tab'); // its answer arrives, and its mark goes
+      localStorage.removeItem(otherTab);
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS);
+
+      const retry = backend.expectOne('/users');
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-other-tab');
+      retry.flush('ok');
+      expect(answer).toBe('ok');
+      expect(TestBed.inject(Auth).isLoggedIn()).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("stops waiting for another tab's refresh that never ends, and asks to sign in again", () => {
+    vi.useFakeTimers();
+    try {
+      http.get('/users').subscribe({ error: () => undefined });
+      backend.expectOne('/users').flush(null, UNAUTHORIZED);
+      localStorage.setItem(REFRESH_MARK_PREFIX + 'other-tab', String(Date.now()));
+      backend.expectOne('/api/session/refresh').flush({ error: 'Not Authorized' }, UNAUTHORIZED);
+
+      vi.advanceTimersByTime(REFRESH_WAIT_MS - REFRESH_SETTLE_MS);
+      expect(navigate).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS);
+
+      expect(TestBed.inject(Auth).isLoggedIn()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith('/');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores the mark of a tab that stopped long ago', () => {
+    vi.useFakeTimers();
+    try {
+      http.get('/users').subscribe({ error: () => undefined });
+      backend.expectOne('/users').flush(null, UNAUTHORIZED);
+      localStorage.setItem(REFRESH_MARK_PREFIX + 'gone-tab', String(Date.now() - REFRESH_WAIT_MS));
+      backend.expectOne('/api/session/refresh').flush({ error: 'Not Authorized' }, UNAUTHORIZED);
+      vi.advanceTimersByTime(REFRESH_SETTLE_MS);
+
+      expect(TestBed.inject(Auth).isLoggedIn()).toBe(false);
+      expect(navigate).toHaveBeenCalledWith('/');
     } finally {
       vi.useRealTimers();
     }

@@ -76,6 +76,20 @@ describe('Auth', () => {
     expect(TestBed.inject(Auth).isLoggedIn()).toBe(false);
   });
 
+  it('follows the session another tab stores or clears', () => {
+    setUp();
+    const auth = TestBed.inject(Auth);
+    expect(auth.isLoggedIn()).toBe(false);
+
+    localStorage.setItem(SESSION_KEY, JSON.stringify(TOKENS));
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY }));
+    expect(auth.isLoggedIn()).toBe(true);
+
+    localStorage.removeItem(SESSION_KEY);
+    window.dispatchEvent(new StorageEvent('storage', { key: SESSION_KEY }));
+    expect(auth.isLoggedIn()).toBe(false);
+  });
+
   it('signs out on the API, then clears the session and goes home', () => {
     localStorage.setItem(SESSION_KEY, JSON.stringify(TOKENS));
     const { navigate, http } = setUp();

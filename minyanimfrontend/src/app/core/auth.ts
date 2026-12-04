@@ -5,7 +5,9 @@ import {
   Observable,
   catchError,
   defer,
+  filter,
   finalize,
+  first,
   firstValueFrom,
   from,
   map,
@@ -27,10 +29,17 @@ export const OLD_TOKEN_KEY = 'ngStorage-currentUser';
 /** Name of the lock the tabs of one browser take turns on to refresh, where the browser has locks. */
 export const REFRESH_LOCK = 'minyanim-refresh';
 /**
- * Without locks, how long a refused refresh waits for another tab's refresh to reach storage: the
- * API refused the token because that tab replaced it, and its answer may still be on the way.
+ * Without locks, the API refuses a tab's refresh when another tab replaced the token first, and
+ * that tab's answer may still be on the way. Each tab marks its refresh in storage, under this
+ * prefix and the tab's id, while it is on the way; a refused tab waits while another tab's mark is
+ * there, and at least REFRESH_SETTLE_MS, for the new tokens to reach storage.
  */
+export const REFRESH_MARK_PREFIX = 'minyanim-refreshing-';
 export const REFRESH_SETTLE_MS = 1000;
+/** The longest a refused refresh waits, and the age of a mark left by a tab that went away. */
+export const REFRESH_WAIT_MS = 10000;
+/** How often a refused refresh looks at storage while it waits. */
+const REFRESH_POLL_MS = 100;
 
 type StoredSession = Pick<Tokens, 'auth_token' | 'refresh_token'>;
 
@@ -63,6 +72,8 @@ export class Auth {
   /** The refresh in flight, shared by every request that waits on it. */
   private refreshing: Observable<string> | null = null;
   private signingOut = false;
+  /** The storage key of this tab's mark while its refresh is on the way (without locks). */
+  private readonly refreshMark = REFRESH_MARK_PREFIX + Math.random().toString(36).slice(2);
 
   constructor() {
     try {
@@ -71,6 +82,14 @@ export class Auth {
       // Storage unavailable: there is nothing to remove.
     }
     this.isLoggedIn.set(this.refreshToken() !== null);
+    // Another tab signed in, renewed, or ended the session: a tab sent to sign in again comes back.
+    if (typeof window !== 'undefined') {
+      window.addEventListener('storage', (event) => {
+        if (event.key === SESSION_KEY || event.key === null) {
+          this.isLoggedIn.set(this.refreshToken() !== null);
+        }
+      });
+    }
   }
 
   private stored(): StoredSession | null {
@@ -119,8 +138,9 @@ export class Auth {
    * share one request, and the tabs of the browser take turns (where it has locks). A tab whose
    * token another tab replaced meanwhile uses the tokens that tab stored, without asking the API;
    * so does one whose refresh the API refused because of that replacement, once the other tab's
-   * answer is stored. Otherwise a refused refresh means the session is over: it is cleared and the
-   * member is sent home to sign in again.
+   * answer is stored (without locks, it waits while another tab's refresh is on the way).
+   * Otherwise a refused refresh means the session is over: it is cleared and the member is sent
+   * home to sign in again.
    */
   refresh(): Observable<string> {
     this.refreshing ??= defer(() => {
@@ -144,20 +164,27 @@ export class Auth {
   private renew(held: string, inTurn: boolean): Observable<string> {
     const replaced = this.replacedSince(held);
     if (replaced) return of(replaced);
-    return this.api.refreshSession(held).pipe(
+    const renewed = this.api.refreshSession(held).pipe(
       map((tokens) => {
         this.saveTokens(tokens);
         return tokens.auth_token;
       }),
+    );
+    const marked = inTurn
+      ? renewed
+      : defer(() => {
+          this.withStorage(() => localStorage.setItem(this.refreshMark, String(Date.now())));
+          return renewed.pipe(
+            finalize(() => this.withStorage(() => localStorage.removeItem(this.refreshMark))),
+          );
+        });
+    return marked.pipe(
       catchError((error: unknown) => {
         if (!(error instanceof HttpErrorResponse) || error.status !== 401) {
           return throwError(() => error);
         }
         const now = this.replacedSince(held);
-        const settled =
-          now || inTurn
-            ? of(now)
-            : timer(REFRESH_SETTLE_MS).pipe(map(() => this.replacedSince(held)));
+        const settled = now || inTurn ? of(now) : this.otherTabsRenewal(held);
         return settled.pipe(
           switchMap((token) => {
             if (token) return of(token);
@@ -167,6 +194,49 @@ export class Auth {
         );
       }),
     );
+  }
+
+  /**
+   * Waits for another tab to store the tokens that replaced `held`, and emits its access token; or
+   * null once no other tab's refresh is on the way (after REFRESH_SETTLE_MS at least) or after
+   * REFRESH_WAIT_MS.
+   */
+  private otherTabsRenewal(held: string): Observable<string | null> {
+    const start = Date.now();
+    return timer(REFRESH_POLL_MS, REFRESH_POLL_MS).pipe(
+      map(() => {
+        const token = this.replacedSince(held);
+        if (token) return token;
+        const waited = Date.now() - start;
+        const over =
+          waited >= REFRESH_WAIT_MS || (waited >= REFRESH_SETTLE_MS && !this.otherTabRenewing());
+        return over ? null : undefined;
+      }),
+      filter((token): token is string | null => token !== undefined),
+      first(),
+    );
+  }
+
+  /** True while another tab's mark says its refresh is on the way. Old marks are removed. */
+  private otherTabRenewing(): boolean {
+    let renewing = false;
+    this.withStorage(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(REFRESH_MARK_PREFIX) || key === this.refreshMark) continue;
+        const age = Date.now() - Number(localStorage.getItem(key));
+        if (age >= 0 && age < REFRESH_WAIT_MS) renewing = true;
+        else localStorage.removeItem(key);
+      }
+    });
+    return renewing;
+  }
+
+  private withStorage(write: () => void): void {
+    try {
+      write();
+    } catch {
+      // Storage unavailable: tabs cannot see each other, and each refreshes alone.
+    }
   }
 
   /** The access token another tab stored after replacing `held`, or null. */
