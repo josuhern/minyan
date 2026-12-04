@@ -77,11 +77,12 @@ class MemberDeletionRacesTest < ActionDispatch::IntegrationTest
     assert_equal 0, Session.where(user_id: @member.id).count
   end
 
-  test "a member deleted by an Admin while the Admin deactivates them: the deactivation waits and finds nothing to change" do
+  test "a member deleted by an Admin while the Admin deactivates them: the deactivation waits and finds no member" do
     deletion, write = deletion_held_while([ :delete, "/users/#{@member.id}", { headers: @admin } ],
                                           [ :put, "/users/#{@member.id}", { params: { user: { active: false } }, headers: @admin } ])
 
-    assert_equal [ 204, 200 ], [ deletion, write ].map { it.try(:status) || it }
+    assert_equal [ 204, 404 ], [ deletion, write ].map { it.try(:status) || it }
+    assert_equal({ "error" => "User not found" }, JSON.parse(write.body))
     assert_member_gone_with_their_sessions
   end
 
@@ -105,13 +106,14 @@ class MemberDeletionRacesTest < ActionDispatch::IntegrationTest
     assert_member_gone_with_their_sessions
   end
 
-  test "a synagogue deleted by Root while Root deactivates one of its members: the deactivation waits and finds nothing to change" do
+  test "a synagogue deleted by Root while Root deactivates one of its members: the deactivation waits and finds no member" do
     @member.update!(synagogue: @ohel)
 
     deletion, write = deletion_held_while([ :delete, "/synagogues/#{@ohel.id}", { headers: @root } ],
                                           [ :put, "/users/#{@member.id}", { params: { user: { active: false } }, headers: @root } ])
 
-    assert_equal [ 204, 200 ], [ deletion, write ].map { it.try(:status) || it }
+    assert_equal [ 204, 404 ], [ deletion, write ].map { it.try(:status) || it }
+    assert_equal({ "error" => "User not found" }, JSON.parse(write.body))
     assert_not Synagogue.exists?(@ohel.id)
     assert_member_gone_with_their_sessions
   end

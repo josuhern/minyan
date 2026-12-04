@@ -141,6 +141,12 @@ class User < ApplicationRecord
   end
 
   private
+    # An update waits for the member's row while a deletion holds it (before_destroy), and then finds no
+    # row to change: the member is gone, and the update saved nothing.
+    def _update_row(...)
+      super.tap { raise ActiveRecord::RecordNotFound.new("User not found", self.class.name, :id, id) if it.zero? }
+    end
+
     def email_checked? = new_record? || will_save_change_to_email?
 
     # The unique index on users.email compares exact emails: two requests that give one email in two
