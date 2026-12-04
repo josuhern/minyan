@@ -32,7 +32,7 @@ bin/rails db:prepare  # create + load schema + seed (first run) or migrate
 - `POST /session/refresh` with `refresh_token` returns new tokens; the refresh token sent
   stops working (presented again within 60 seconds it is refused, later it ends the session).
   A session lasts 30 days from its last refresh. `DELETE /session` signs out that session.
-- Passwords have at least 8 characters and are never `123456` or the own email. The initial
+- Passwords have at least 8 characters of any kind and are never `123456` or the own email. The initial
   password (`123456`) starts no session: sign-in answers 401 `password renewal required`
   and mails a password link.
 - Password links (`POST /forgotPassword`, `POST /users/:id/password_link`, the invitation of a

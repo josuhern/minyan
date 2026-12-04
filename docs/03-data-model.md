@@ -74,8 +74,9 @@ The API keeps one answer per user and service: a second answer updates the first
 - Everything a User or an Admin reads or writes belongs to their own synagogue; Root is not limited.
 - A minyan is ten answers with status 1 for one service. Only the web app knows the number.
 - A session is a row of `sessions`. An access token is a JWT of 15 minutes that names the user and the session; it works only while that row exists, has not expired, and its member is active. Signing out deletes the row; choosing a password through a link deletes every row of the member; changing the own password deletes all but the current one.
-- A password link is a signed token, not a row: it embeds the end of the password hash's salt and `password_link_sent_at`, so it stops working once used (the password changes), when a newer link is sent, or after 7 days (an invitation, for a member who never chose a password) or 2 hours (any other link).
-- A password has at least 8 characters and is never `123456` or the member's own email.
+- A password link is a signed token, not a row: it embeds the end of the password hash's salt, `password_link_sent_at`, and a digest of the email, so it stops working once used (the password changes), when a newer link is sent, when the member's email changes, or after 7 days (an invitation, for a member who never chose a password) or 2 hours (any other link).
+- A password has at least 8 characters of any kind, spaces included, and is never `123456` or the member's own email.
+- A new account's email is stored without the spaces around it, must look like an email, and must not belong to another account in any letter case. Accounts that existed before keep their email as it is.
 
 ## What each release is expected to add
 
