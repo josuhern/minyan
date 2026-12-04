@@ -126,4 +126,39 @@ class MalformedInputTest < ActionDispatch::IntegrationTest
     assert_response :unprocessable_content
     assert_equal({ "name" => [ "has already been taken" ] }, json)
   end
+
+  test "a user type's name over 255 characters is a validation error, never a server error" do
+    root = auth_headers(users(:root))
+    # Random letters and digits do not compress: 3,000 of them do not fit the unique index on the name.
+    too_long = Array.new(3000) { [ *"a".."z", *"A".."Z", *"0".."9" ].sample }.join
+    error = { "name" => [ "is too long (maximum is 255 characters)" ] }
+
+    assert_no_difference "UserType.count" do
+      post "/user_types", params: { user_type: { name: too_long } }, headers: root, as: :json
+      assert_response :unprocessable_content
+      assert_equal error, json
+    end
+
+    post "/user_types", params: { user_type: { name: "x" * 256 } }, headers: root, as: :json
+    assert_response :unprocessable_content
+    assert_equal error, json
+
+    put "/user_types/#{user_types(:user).id}", params: { user_type: { name: too_long } }, headers: root, as: :json
+    assert_response :unprocessable_content
+    assert_equal error, json
+    assert_equal UserType::USER, user_types(:user).reload.name
+
+    post "/user_types", params: { user_type: { name: "x" * 255 } }, headers: root, as: :json
+    assert_response :created
+  end
+
+  test "a user type that already has a name over 255 characters keeps it" do
+    long_name = "x" * 300
+    user_type = UserType.create!(name: "Gabbai")
+    user_type.update_column(:name, long_name)
+
+    put "/user_types/#{user_type.id}", params: { user_type: { name: long_name } }, headers: auth_headers(users(:root)), as: :json
+    assert_response :success
+    assert_equal long_name, user_type.reload.name
+  end
 end

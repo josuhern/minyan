@@ -17,7 +17,7 @@ Has many users and services; deleting a synagogue deletes both.
 
 | Column | Notes |
 |---|---|
-| `name` | Unique. The code relies on three names: `Root`, `Admin`, `User`. |
+| `name` | Unique. The code relies on three names: `Root`, `Admin`, `User`. A new or changed name has at most 255 characters; a user type keeps a longer one while it does not change. |
 
 ### `users`
 
