@@ -119,3 +119,4 @@ From Release 3 on, a milestone changes the API, the web app, and both native app
 
 
 One line per run that starts work, so a run that starts in parallel sees the branch and stops.
+- 2026-12-04: Milestone 2 (accounts and sessions), run started.
