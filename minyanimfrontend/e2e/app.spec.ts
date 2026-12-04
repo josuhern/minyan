@@ -259,7 +259,7 @@ test('an expired access token is renewed; a dead session asks to sign in again',
   await expect(page.locator('tbody tr', { hasText: 'renew.e2e@example.com' })).toBeVisible();
   const after = await stored();
   expect(after.refresh_token).not.toBe(before.refresh_token);
-  expect(after.auth_token).not.toBe(`${before.auth_token}x`);
+  expect(after.auth_token).not.toBe('expired');
 
   // A session that ended elsewhere (a password change, a deactivation).
   await page.evaluate(() => {
