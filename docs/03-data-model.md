@@ -63,7 +63,7 @@ Rows exist from the fix of issue #3 on; for sessions open before it, only the to
 
 | Column | Notes |
 |---|---|
-| `synagogue_id` | Required by the model. |
+| `synagogue_id` | Required by the model, and must exist when the service is written. The table has no foreign keys: a service's save holds a key-share lock on the synagogue it is written into, and on the one a move leaves, and deleting the synagogue first locks its row. The deletion then destroys a service saved into it first and keeps one moved out of it first; otherwise a save into it answers `must exist`, and a move out of it answers 404, the service having been deleted with it. Rows that already lack one are left as they are. |
 | `name`, `description` | Text. |
 | `special` | Marks a special service. |
 | `date` | Date and time of the service, stored in UTC. |
