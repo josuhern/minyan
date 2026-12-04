@@ -13,9 +13,20 @@ async function goTo(page: Page, hash: string) {
   await page.evaluate((h) => (window.location.hash = h), hash);
 }
 
+/**
+ * Waits for the page a link or `goTo` opened (its heading, if given) until its form has bound
+ * `field`. Text typed earlier is lost: the previous page stays until the new one's code has loaded,
+ * and may have a field with the same id; and a form empties its fields when it starts.
+ */
+async function formOpened(page: Page, field: string, heading?: string) {
+  if (heading) await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+  await expect(page.locator(field)).toHaveClass(/\bng-pristine\b/);
+}
+
 async function signIn(page: Page, email = ROOT.email, password = ROOT.password) {
   await page.goto('/');
   await page.getByRole('link', { name: 'Sing in' }).click();
+  await formOpened(page, '#correo');
   await page.locator('#correo').fill(email);
   await page.locator('#contra').fill(password);
   await page.getByRole('button', { name: 'Sign in' }).click();
@@ -38,6 +49,7 @@ async function registerSynagogue(page: Page, name: string, email: string, passwo
   await page.getByRole('link', { name: 'Sing in' }).click();
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByRole('link', { name: 'Register Synagogue' }).click();
+  await formOpened(page, '#name', 'New Synagogue');
   await page.locator('#name').fill(name);
   await page.locator('#address').fill('5 Main St');
   await page.locator('#phone').pressSequentially('+12065550150');
@@ -91,6 +103,7 @@ test('forgot password shows the same message for a known and an unknown email', 
   await page.goto('/');
   await page.getByRole('link', { name: 'Sing in' }).click();
   await page.getByRole('link', { name: 'Forgot password' }).click();
+  await formOpened(page, '#correo', 'Forgot password?');
   const message = page.getByText(
     'If that email has an account, we sent a link to choose a new password.',
   );
@@ -105,6 +118,7 @@ test('forgot password shows the same message for a known and an unknown email', 
 test('a password link opens on a first load, and a bad one says so', async ({ page }) => {
   await page.goto('/#/setPassword?token=bad');
   await expect(page).toHaveURL(/#\/setPassword\?token=bad$/);
+  await formOpened(page, '#password', 'Choose your password');
   await choosePassword(page, 'a good password');
   await page.getByRole('button', { name: 'Set my password' }).click();
   await expect(page.getByText('This link is no longer valid. Ask for a new one.')).toBeVisible();
@@ -173,6 +187,7 @@ test('registering twice with the same email is refused', async ({ page }) => {
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByRole('link', { name: 'Find my Synagogue' }).click();
   await page.getByText('Add me to this Synagogue').first().click();
+  await formOpened(page, '#name', 'Thanks for join us!');
   await page.locator('#name').fill('Again');
   await page.locator('#lastname').fill('Root');
   await page.locator('#email').fill(ROOT.email);
@@ -194,6 +209,7 @@ test('a synagogue is registered with a password and its Admin lands signed in', 
   await page.getByRole('link', { name: 'Sing in' }).click();
   await page.getByRole('link', { name: 'Create account' }).click();
   await page.getByRole('link', { name: 'Register Synagogue' }).click();
+  await formOpened(page, '#name', 'New Synagogue');
   await page.locator('#name').fill('Ohel Again');
   await page.locator('#address').fill('5 Main St');
   await page.locator('#phone').pressSequentially('+12065550150');
@@ -212,6 +228,7 @@ test('an Admin adds a member, who shows as invited, and resends the invitation',
 }) => {
   await registerSynagogue(page, 'Beth E2E', 'admin.e2e@example.com', 'admin-chose-this');
   await goTo(page, '#/dashboard/usuariosAlta');
+  await formOpened(page, '#name', 'New User');
   await page.locator('#name').fill('Ira');
   await page.locator('#lastname').fill('Weiss');
   await page.locator('#email').fill('ira.e2e@example.com');
@@ -228,6 +245,7 @@ test('an Admin adds a member, who shows as invited, and resends the invitation',
   ).toHaveCount(0);
 
   await row.getByRole('link', { name: 'Edit' }).click();
+  await expect(page.locator('#email')).toHaveValue('ira.e2e@example.com');
   await expect(page.locator('#password')).toHaveCount(0);
   // The link goes to the saved email, not to one typed in the form and not saved.
   await page.locator('#email').fill('ira.fixed.e2e@example.com');
@@ -284,6 +302,7 @@ test('an expired access token is renewed; a dead session asks to sign in again',
 test('changing the password in the profile asks for the current one', async ({ page }) => {
   await registerSynagogue(page, 'Profile E2E', 'profile.e2e@example.com', 'first-password');
   await goTo(page, '#/dashboard/perfil');
+  await formOpened(page, '#current_password', 'Profile');
 
   await page.locator('#current_password').fill('not-my-password');
   await choosePassword(page, 'second-password');
@@ -304,6 +323,7 @@ test('an appointment for today can be answered and shows who is coming', async (
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Josue Hernandez Mateo' })).toBeVisible();
   await goTo(page, '#/dashboard/addPray');
+  await formOpened(page, '#special', 'Schedule');
 
   await page.locator('label.switch').first().click(); // special appointment
   await page.locator('#name').fill('Mincha E2E');
@@ -337,11 +357,14 @@ test('admin lists filter, and delete / download only appear once enabled in the 
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Josue Hernandez Mateo' })).toBeVisible();
   await goTo(page, '#/dashboard/usuariosLista');
+  // Six members a page, in no set order: the filter finds Root's row whichever page it is on.
+  const emailFilter = page.locator('input[name="email"].input-filter');
+  await emailFilter.fill(ROOT.email);
   await expect(page.locator('tbody tr', { hasText: ROOT.email })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Delete' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Download CSV' })).toHaveCount(0);
 
-  await page.locator('input[name="email"].input-filter').fill('nobody-matches-this');
+  await emailFilter.fill('nobody-matches-this');
   await expect(page.locator('tbody tr')).toHaveCount(0);
 
   await goTo(page, '#/dashboard/perfil');
@@ -361,6 +384,7 @@ test('root creates a user type and sees it in the list', async ({ page }) => {
   await signIn(page);
   await expect(page.getByRole('heading', { name: 'Josue Hernandez Mateo' })).toBeVisible();
   await goTo(page, '#/dashboard/tipoUsuarioAlta');
+  await formOpened(page, '#name', 'New User Type');
   await page.locator('#name').fill('Gabbai');
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Success! User type added')).toBeVisible();
