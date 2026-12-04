@@ -37,7 +37,7 @@ The commands are under "Verification" in `.claude/project.md`. A change is not v
 
 ## Cloud sessions (Claude Code on the web, unattended runs)
 
-Verified for this repository on 2026-12-04 (the run that built Milestone 2).
+Verified for this repository on 2026-12-04 (the runs that built Milestone 2 and fixed its minor bugs). The session proxy is the one in `$HTTPS_PROXY`; its port differs from session to session, so never hard-code it.
 
 - `gh` porcelain (`gh pr`, `gh issue`) does not work: GraphQL is refused. `gh api` (REST) works for pull requests, issues, labels, and milestones. `git push` to a `claude/` branch works.
 - The Docker daemon is not running at start. Start it with `nohup dockerd > /tmp/dockerd.log 2>&1 &` and wait for `docker info` to show a server; `docker compose` and image pulls work after that.
@@ -47,7 +47,7 @@ Verified for this repository on 2026-12-04 (the run that built Milestone 2).
   for d in minyanimbackend minyanimfrontend; do cp /root/.ccr/ca-bundle.crt $d/ccr-ca.crt; done
   awk '/^RUN apt-get/{skip=1} skip&&/^$/{skip=0;next} !skip{sub(/ruby:\$RUBY_VERSION-slim/,"ruby:$RUBY_VERSION"); print} /^FROM /{print "COPY ccr-ca.crt /etc/ccr-ca.crt"; print "ENV SSL_CERT_FILE=/etc/ccr-ca.crt"}' minyanimbackend/Dockerfile.dev > minyanimbackend/Dockerfile.dev.ccr
   awk '{print} /^FROM /{print "COPY ccr-ca.crt /etc/ccr-ca.crt"; print "ENV SSL_CERT_FILE=/etc/ccr-ca.crt NODE_EXTRA_CA_CERTS=/etc/ccr-ca.crt npm_config_cafile=/etc/ccr-ca.crt"}' minyanimfrontend/Dockerfile.dev > minyanimfrontend/Dockerfile.dev.ccr
-  P=http://127.0.0.1:38887
+  P=$HTTPS_PROXY   # the session proxy; its port changes between sessions
   docker build --network host --build-arg HTTPS_PROXY=$P -f minyanimbackend/Dockerfile.dev.ccr -t minyanim-backend minyanimbackend
   docker build --network host --build-arg HTTPS_PROXY=$P -f minyanimfrontend/Dockerfile.dev.ccr -t minyanim-frontend minyanimfrontend
   docker compose up -d --wait
@@ -58,12 +58,12 @@ Verified for this repository on 2026-12-04 (the run that built Milestone 2).
   ```bash
   mkdir -p /tmp/e2eimg && cp /root/.ccr/ca-bundle.crt /tmp/e2eimg/ca.crt
   printf 'FROM mcr.microsoft.com/playwright:v1.65.0-noble\nCOPY ca.crt /etc/ccr-ca.crt\nWORKDIR /e2e\nRUN NODE_EXTRA_CA_CERTS=/etc/ccr-ca.crt npm_config_cafile=/etc/ccr-ca.crt npm i --no-audit --no-fund @playwright/test@1.65.0\n' > /tmp/e2eimg/Dockerfile
-  docker build --network host --build-arg HTTPS_PROXY=http://127.0.0.1:38887 -t minyanim-e2e /tmp/e2eimg
+  docker build --network host --build-arg HTTPS_PROXY=$HTTPS_PROXY -t minyanim-e2e /tmp/e2eimg
   docker run --rm --network minyanim_default -e BASE_URL=http://frontend:3000 -v "$PWD/minyanimfrontend:/src:ro" minyanim-e2e bash -c 'cp -r /src/e2e /src/playwright.config.ts . && npx playwright test'
   ```
 
 - `bin/bundler-audit` updates its advisory database with git, which does not read `SSL_CERT_FILE`: run it as `docker compose exec -T -e GIT_SSL_CAINFO=/etc/ccr-ca.crt backend bin/bundler-audit`.
-- A change to `Gemfile.lock` is made in a throwaway container on the host network (`docker run --rm --network host --entrypoint "" -e HTTPS_PROXY=http://127.0.0.1:38887 -v "$PWD/minyanimbackend:/app" -w /app minyanim-backend bundle lock ...`), then the backend image is rebuilt as above and the container recreated (`docker compose up -d --wait --force-recreate backend`).
+- A change to `Gemfile.lock` is made in a throwaway container on the host network (`docker run --rm --network host --entrypoint "" -e HTTPS_PROXY=$HTTPS_PROXY -v "$PWD/minyanimbackend:/app" -w /app minyanim-backend bundle lock ...`), then the backend image is rebuilt as above and the container recreated (`docker compose up -d --wait --force-recreate backend`).
 - The environment's own notes are in `/root/.ccr/README.md`; read them if this does not work, and correct this section in the same pull request.
 - Say in the pull request how the images were built and name every check that could not run in the session. A check that did not run is never described as passing.
 
