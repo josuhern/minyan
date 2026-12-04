@@ -8,19 +8,23 @@ whether they are coming, and everyone can see at a glance whether the ten are th
 
 **For members**
 
-- Find their synagogue in the public list and register into it.
+- Find their synagogue in the public list and register into it, choosing their password.
 - See today's services for their synagogue, in their own time zone.
 - Answer each service with one of three options: *I will be there*, *Available, if
   needed* or *Sorry, not available*. Answers can be changed until the service starts.
 - See who answered what, and a "We have a Minyan!" banner once ten people have confirmed.
-- Edit their own profile and password.
+- Edit their own profile, and change their password (giving the current one) or get a
+  link to choose a new one by email.
 
 **For synagogue administrators**
 
 - Register a new synagogue; the person who registers it becomes its administrator.
+  Whoever registers chooses a password and is signed in at once.
 - Schedule services, as a list or on a calendar. A service can be marked as special
   and carry a description (a yahrzeit, for example).
-- Manage the synagogue's members: add, edit, deactivate, delete, and export to CSV.
+- Manage the synagogue's members: add (the member gets an invitation by email to choose
+  a password), edit, send a password link, deactivate, delete, and export to CSV. Nobody
+  sets another member's password.
 - Edit the synagogue's details and its default reminder message.
 - Send a reminder to selected members (see [Reminders](#reminders)).
 

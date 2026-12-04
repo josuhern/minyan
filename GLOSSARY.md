@@ -18,10 +18,10 @@ The project's vocabulary. Use these terms in specs, user-facing text, commit mes
 | **Reminder message** | The synagogue's default text for a reminder. | `synagogues.message` | |
 | **Channel** | A way a reminder travels: push, email, SMS from the server, SMS from the administrator's phone. | | |
 | **Active** | A member who can sign in and receives reminders. A deactivated member can do neither. | `users.active` | |
-| **Invitation** | The email a member added by an administrator receives, with a link to choose their password. Until they use it they are **invited** and cannot sign in. | welcome email with the initial password | |
-| **Password link** | A single-use link, sent by email, that lets its receiver choose a new password. | emailed random password | reset token, magic link |
-| **Initial password** | The password every account was created with before members chose their own. It stops working in Milestone 2. | `User::DEFAULT_PASSWORD` | default password |
-| **Session** | One sign-in on one device or browser. It lasts while it is used at least once every 30 days, and ends on sign-out, on a password change, or when the member is deactivated. | a token that never expires | login |
+| **Invitation** | The email a member added by an administrator receives, with a link to choose their password. Until they use it they are **invited** and cannot sign in. | `AccountMailer#invitation`; `User#invited?`, `invited` in the API | |
+| **Password link** | A single-use link, sent by email, that lets its receiver choose a new password. | `User#password_link_token`, `POST /setPassword`, the `setPassword` page | reset token, magic link |
+| **Initial password** | The password every account was created with before members chose their own. It stopped working in Milestone 2. | `User::INITIAL_PASSWORD` | default password |
+| **Session** | One sign-in on one device or browser. It lasts while it is used at least once every 30 days, and ends on sign-out, on a password change, or when the member is deactivated. | `sessions`; `Session` | login |
 | **Subscription** | What a synagogue pays to use the product. Arrives in Release 4. | | plan (as a tier: there is only one), license |
 | **Trial** | The period a new synagogue uses the product before paying. Arrives in Release 4. | | demo |
 | **Contract** | The OpenAPI file that says what the API accepts and answers. Arrives in Release 1. | | |

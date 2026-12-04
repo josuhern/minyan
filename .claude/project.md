@@ -66,11 +66,13 @@ The repository runs no checks on pull requests: the verification of the session 
 ## The running stack
 
 - Web: http://localhost:3000. API: http://localhost:4000 (the same routes the web app reaches under `/api`).
-- Sign in with `POST /authenticate` (`email`, `password`); send the `auth_token` it returns in the `Authorization` header.
+- Sign in with `POST /authenticate` (`email`, `password`); send the `auth_token` it returns as `Authorization: Bearer <auth_token>`. It lasts 15 minutes; `POST /session/refresh` with the `refresh_token` returns new ones. Sign-in allows 10 attempts per 3 minutes from one address (`docker compose restart backend` resets the count).
+- Mail is not sent in development; the backend's log shows each email and its links (`docker compose logs backend | grep setPassword`).
 - Scopes: every user belongs to one **synagogue**, and a synagogue is the scope. Roles: `User`, `Admin`, `Root` (`README.md`, "Roles").
-  - Root: the seeded account of `minyanimbackend/db/seeds.rb`, password `123456`.
-  - Admin of a new synagogue: `POST /registerSynagogue` with `synagogue` and `user`; the account it creates signs in with `123456`.
-  - User of a synagogue: `POST /users` with `user` (including `synagogue_id`) and no token; password `123456`.
+  - Root: the seeded account of `minyanimbackend/db/seeds.rb`, password `minyanim-root`.
+  - Admin of a new synagogue: `POST /registerSynagogue` with `synagogue` and `user` (including a `password` of 8 or more characters); the answer carries the Admin's tokens.
+  - User of a synagogue: `POST /users` with `user` (including `synagogue_id` and `password`) and no token; the answer carries the User's tokens.
+  - A member added by an Admin or Root (`POST /users` with their token) is invited: they cannot sign in until they choose a password through the link in the log (`POST /setPassword` with `token` and `password`).
   - Two synagogues with an Admin and a User each are enough to try every refusal. Create them; the seed has one synagogue and one account.
 - Totals that must still hold afterwards: one answer per user and service (`minyanims` has at most one row per `user_id` and `pray_id`); no user without a synagogue and a user type; a failed request wrote nothing.
 - `db:seed:replant` wipes the local database. Run it only for the end-to-end tests, and only when the local database holds nothing but seed and test data; otherwise ask.

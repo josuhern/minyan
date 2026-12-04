@@ -27,9 +27,23 @@ Has many users and services; deleting a synagogue deletes both.
 | `name`, `lastname`, `phone`, `address` | Text. |
 | `email` | Unique. The sign-in name. |
 | `password_digest` | bcrypt hash. Never returned by the API. |
-| `active` | A user who is not active cannot sign in, and a token they already hold stops working. |
+| `password_set_at` | When the member last chose a password. Null for a member who never did: one added by an Admin or Root who has not used the invitation, or an account that still has the initial password. The API exposes it only as `invited` (true while null). |
+| `password_link_sent_at` | When the last password link was sent. Sending a new one cancels the older links. Never returned by the API. |
+| `active` | A user who is not active cannot sign in, and deactivating one ends their sessions at once. |
 
-Deleting a user deletes their answers.
+Deleting a user deletes their answers and their sessions.
+
+### `sessions`
+
+One row per sign-in on one device or browser.
+
+| Column | Notes |
+|---|---|
+| `user_id` | Required; deleting the user deletes the row (foreign key with `on_delete: cascade`). |
+| `token_digest` | Unique. SHA-256 of the current refresh token; the token itself is never stored. |
+| `previous_token_digest` | SHA-256 of the refresh token the last rotation replaced. Presented again within 60 seconds of the rotation it is refused; later, it ends the session. |
+| `rotated_at` | When the refresh token was last replaced. |
+| `expires_at` | 30 days after the last sign-in or refresh. An expired row is refused, and deleted at the member's next sign-in. |
 
 ### `prays` (services)
 
@@ -59,7 +73,9 @@ The API keeps one answer per user and service: a second answer updates the first
 
 - Everything a User or an Admin reads or writes belongs to their own synagogue; Root is not limited.
 - A minyan is ten answers with status 1 for one service. Only the web app knows the number.
-- A session is a signed token that names the user; nothing about sessions is stored.
+- A session is a row of `sessions`. An access token is a JWT of 15 minutes that names the user and the session; it works only while that row exists, has not expired, and its member is active. Signing out deletes the row; choosing a password through a link deletes every row of the member; changing the own password deletes all but the current one.
+- A password link is a signed token, not a row: it embeds the end of the password hash's salt and `password_link_sent_at`, so it stops working once used (the password changes), when a newer link is sent, or after 7 days (an invitation, for a member who never chose a password) or 2 hours (any other link).
+- A password has at least 8 characters and is never `123456` or the member's own email.
 
 ## What each release is expected to add
 
