@@ -25,5 +25,5 @@ Not a spec. What is already known about the work, as the starting point of the p
 - The web app reaches the API under `/api` through a dev proxy that strips the prefix, and on its own origin in production (`proxy.conf.mjs`, `src/environments/`).
 - This is the largest milestone and will exceed one pull request: the preparation pass names the slices.
 - The code calls a service `pray` and an answer `minyanim`; `GLOSSARY.md` calls them service and answer. The preparation pass asks the maintainer whether `/api/v1` uses the glossary's names.
-- Copies of the hybrid app still installed stop working when the old routes go. The preparation pass asks the maintainer what those users are told, and when.
+- Copies of the hybrid app still installed already stopped working at Milestone 2 (decided 2026-12-03), so removing the old routes breaks no client in use.
 - It needs new dependencies (a response validator for the tests, a client generator for the web app); the preparation pass names them and the maintainer approves them.

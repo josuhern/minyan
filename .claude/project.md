@@ -10,7 +10,7 @@ What the working agreement needs to know about this project. The skills in `.cla
 - Record of what was built: `planning/built-milestones.md`.
 - Ideas outside the plan: `planning/backlog.md`.
 - Vocabulary: `GLOSSARY.md`. What the product is and what each release contains: `docs/01-product-brief.md`, `docs/02-scope-by-release.md`. What exists today: `docs/03-data-model.md`, `docs/04-user-flows.md`, `docs/05-screen-map.md`.
-- Model of a prepared spec: none exists in this repository yet. Use the form the prepare-milestone skill lists in its step 5; the first prepared milestone becomes the model and is named here.
+- Model of a prepared spec: `planning/milestones/2-accounts-and-sessions.md` as prepared on 2026-12-03 (in the history of `main` once that milestone is built and its file deleted).
 - Never built unattended: a milestone whose row in the build order says "with the maintainer"; any work inside `minyanimandroid/` or `minyanimios/` (it needs Android Studio or Xcode); any milestone that needs a new external account (Firebase, Apple Developer, Google Play, Stripe, an SMS provider); and any milestone that needs a new dependency, a change to the production image (`Dockerfile`), or a migration that alters or drops existing columns, unless its spec records that as approved by the maintainer.
 
 ## Rules

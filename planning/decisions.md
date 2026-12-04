@@ -26,7 +26,7 @@ Accounts (Milestone 2)
 - Registering a synagogue creates the synagogue and its Admin in one operation. (The single operation was built in Milestone 1; the chosen password is Milestone 2.)
 - A user created by an Admin receives an email with a link to set their password.
 - "Forgot my password" sends a single-use link; it no longer emails a new password.
-- Accounts that still have the initial password must change it at their next sign-in.
+- Accounts that still have the initial password must change it at their next sign-in. (Replaced on 2026-12-03, "Milestone 2".)
 
 Sessions (Milestone 2)
 
@@ -76,3 +76,23 @@ Engineering choices recorded with them
 
 - The native apps keep every user-visible text in their resource files from the first screen, so that Release 5 translates them instead of rewriting screens.
 - A milestone that needs a new external account (Firebase, Apple Developer, Google Play, Stripe, an SMS provider) is built with the maintainer, never unattended.
+
+Milestone 2 (accounts and sessions), decided in its preparation pass the same day
+
+- The initial password stops working when Milestone 2 is deployed. Whoever tries to sign in with it is told that their password must be renewed and is sent a password link; only the owner of the email chooses the new password. (Replaces "must change it at their next sign-in", 2026-11-29: with that rule, anyone who knew a member's email could sign in first and choose the password.) An account whose email is not its owner's is corrected by its Admin, who then sends the link.
+- A password has at least 8 characters, with no rules about the kinds of characters, and is never `123456` or the member's own email.
+- A person who registers, as a member or with a new synagogue, chooses their password in the form and is signed in when it is done. The welcome email carries no password. The email address is not verified before the account works.
+- A member added by an Admin or Root receives an invitation: an email with a password link valid 7 days. Until they use it they cannot sign in, the member list shows them as "Invited", and the Admin can resend the invitation. A member whose invitation expired can also get a new link from "Forgot password".
+- Every other password link is valid 2 hours. A link works once, and sending a new one cancels the older ones. Choosing a password through a link ends every session of that member and takes them to the sign-in page.
+- Nobody sets another member's password, neither Admin nor Root. They send a password link instead; the member's current password and sessions stay valid until the link is used.
+- Changing one's own password asks for the current one, ends the member's other sessions, and keeps the session it was done from.
+- "Forgot password" answers the same whether the email has an account or not. The route that said whether an email is registered is removed. Registration still says when an email is taken.
+- Sign-in and "forgot password" accept 10 attempts per 3 minutes from one address; after that, "Too many attempts".
+- Signing out ends the session of that device only. There is no list of sessions and no "sign out everywhere"; a password change is what ends the others. A member who uses the product at least once every 30 days does not type their password again. Deactivating or deleting a member ends their sessions at once.
+- Installed copies of the hybrid app stop working when Milestone 2 is deployed, not at Milestone 3 as the plan said: they cannot renew a 15-minute session or send a password when registering. Accepted; the old sign-in is not kept beside the new one. Their users use the web app in the phone's browser until Release 2.
+
+Engineering choices recorded with them
+
+- Password links are signed tokens that die when the password changes or a newer link is sent; there is no table of links.
+- Each sign-in is one row; the refresh token is stored only as a digest. A replaced refresh token presented again after 60 seconds ends the session.
+- The web app keeps both tokens in `localStorage`, the same refresh mechanism the native apps will use.
