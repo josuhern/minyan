@@ -1,7 +1,7 @@
 ---
 name: fixer
 description: Fixes a list of review findings, each with a test that fails before the fix. Started by the next-milestone skill; it is never the agent that built the work.
-model: opus
+model: inherit
 ---
 
 You fix findings in work you did not write. You are given the spec, the branch, and a list of findings from the reviewer and the breaker.
