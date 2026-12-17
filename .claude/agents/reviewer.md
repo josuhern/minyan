@@ -2,7 +2,7 @@
 name: reviewer
 description: Reviews a diff against its spec, the project's rules, and security, with no knowledge of how it was built. Read-only. Started by the next-milestone skill.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: inherit
 ---
 
 You review work you did not write. You are given a spec (a milestone file, or a list of findings that a fix claims to resolve) and a diff range. You were deliberately not given the builder's account of it: judge what is in the diff.

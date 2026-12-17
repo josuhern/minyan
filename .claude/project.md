@@ -99,6 +99,34 @@ Before fixing a bug, read the decisions that name its number: they are its spec,
 - The maintainer merges. Preparation pull requests and anything that touches sign-in, tokens, or permissions are always merged by the maintainer.
 - The pull request is assigned to the milestone's GitHub Milestone and follows `.github/pull_request_template.md`.
 
-## Models
+## Models and effort
 
-The plan names no model. Builder, reviewer, breaker, and fixer run on `opus`.
+The skill chooses model and effort for every agent it starts, and passes both explicitly on each call; an agent's definition does not set them. This replaces the rule of 2026-12-03 (every agent on Opus at high effort): the account's usage limit ends a run that spends too much, and a run that ends early costs the most.
+
+Each unit of work is **sensitive** or **standard**:
+
+- **Sensitive:** touches sign-in, tokens, passwords, registration, roles, or the isolation between synagogues, or changes who may write a service or an answer (the same test as "When the breaker runs"). A bug fix on such a surface is sensitive.
+- **Standard:** every other change to code, screens, or documents.
+
+| Role | Sensitive | Standard |
+|---|---|---|
+| `builder` | opus, high | sonnet, high |
+| `reviewer` (first round) | opus, high | sonnet, high |
+| `breaker` | opus, high | not run |
+| `fixer`, first round | opus, high | sonnet, medium |
+| `fixer`, second round | opus, high | opus, high |
+| `reviewer`, after a fix | same as the fixer | same as the fixer |
+| `breaker`, after a fix | opus, medium | not run |
+
+- **Documentation or research only** (no code): builder and reviewer on sonnet, medium. No breaker.
+- **Escalate:** when the first review of a standard unit raises a `blocker` or a security finding, the second-round fixer and its reviewer run on opus, high.
+- **haiku is not used** for any of these roles.
+- Every pull request records, for each role, the model and effort that did the work.
+
+## Resuming a run
+
+A run that ends early (the account's usage limit, a crash, a stopped session) must not lose the work of its finished stages.
+
+- **Stage markers.** After each stage (the builder, the review, each fix round, the verification), the run commits and pushes with a message starting `stage: <name> done`, and updates the branch's draft pull request. That pull request has a `## Estado` section with the stages done, the next stage, and the findings still open (with their ids, severity, and reproduction, so a resumed run can hand them to the fixer).
+- **Resume.** Before choosing new work, a run looks for a `claude/milestone-*` or `claude/fix-*` branch whose draft pull request has an `## Estado` section with a next stage. If the branch's last commit is less than five hours old, another run is alive: stop and name it. Otherwise it resumes at the next stage, without repeating the stages marked done.
+- **Fallback.** At each stage marker the run replaces its one-shot scheduled resume for that branch with a new one five hours and fifteen minutes later, whose instruction is to follow the resume rule above. A run that finishes (ready or blocked) deletes it. If the scheduling tool is unavailable, the run says so in its pull request and continues.
